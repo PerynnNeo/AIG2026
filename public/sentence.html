@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#12362e">
+<title>Rentak · Sentence rehearsal</title><link rel="stylesheet" href="sentence.css">
+<script src="account-context.js"></script><script src="account-scope.js"></script>
+<script>try{if(sessionStorage.getItem(rentakStorageKey("silent-speech.wireframe.loan.v1"))==="true")location.replace("communication.html#speak");}catch{}</script>
+<script type="module" src="sentence.js"></script><script type="module" src="handover.js"></script></head>
+<body><a class="skip" href="#main">Skip to sentence rehearsal</a>
+<header><div class="wrap bar"><a class="brand" href="live.html"><span class="brandmark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Rentak</a>
+<nav aria-label="Main navigation"><a href="live.html">Live session</a><a aria-current="page" href="sentence.html">Rehearsal</a><a href="index.html#recognize">Word cues</a><a href="communication.html#book">Phrasebook</a></nav></div></header>
+<main id="main" class="wrap"><div class="intro"><div><h1>Sentence rehearsal</h1><p>Check one recording, inspect the evidence and practise your voice. For a call or presentation, <a href="live.html">open Live session</a>.</p></div><a class="subtle" id="kit" href="README.md">Local setup guide</a></div>
+<noscript>Enable JavaScript to run the sentence reader.</noscript>
+<div class="columns"><section class="panel capture" aria-labelledby="cam-title">
+<div class="panelheading"><h2 id="cam-title">Mouth a sentence</h2><span class="tag">Video only</span></div>
+<div id="viewfinder" class="viewfinder">
+  <video id="video" muted playsinline aria-label="Your current video input"></video>
+  <div id="empty-feed" class="empty-feed"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i><div><strong>Frame your face</strong><span>Keep your mouth visible in good light.</span></div></div>
+  <div class="overlay" id="capture-note">Camera off</div><div class="timer" id="timer">0.0 s</div>
+</div>
+<label for="rehearsal-camera">Camera</label><select id="rehearsal-camera"><option value="">System default camera</option></select>
+<div class="actions"><button class="primary" id="camera-on">Start camera</button><button class="primary" id="record" hidden>Record a sentence</button><button class="primary" id="finish" hidden>Stop &amp; transcribe</button><button id="off" hidden>Turn off camera</button><label class="filebutton" id="pickvideo">Choose video<input id="video-file" type="file" accept="video/*"></label></div>
+<p class="hint">One face, up to 12 seconds. Your webcam microphone stays off. A local video can also be read with its sound muted.</p>
+<div class="modelrow"><button id="prepare" class="textbutton">Prepare sentence reader</button><span>First download ≈ 203 MB + tracker</span></div>
+<p class="notice" id="reader-status" role="status">Prepare the reader to check inference on this laptop before opening the camera.</p>
+<button id="cancel-read" class="textbutton" hidden>Cancel reader task</button>
+</section>
+<section class="panel" aria-labelledby="review-title"><div class="panelheading"><h2 id="review-title">Review &amp; speak</h2><span id="source" class="tag">Awaiting input</span></div>
+<label class="fieldlabel" for="review">Your message</label>
+<textarea id="review" rows="3" maxlength="1000" placeholder="Your sentence will appear here. You can also type a message."></textarea>
+<div class="original" id="original-box" hidden><span>Reader's original</span><output id="original"></output></div>
+<div class="voicebox"><h3>Personal voice</h3><p>Choose 5–10 seconds of clear speech from yourself or a speaker who has given permission. An older voice recording works too.</p>
+<label class="permission"><input id="voice-consent" type="checkbox"> I have permission to use this voice.</label>
+<div class="actions small"><label class="filebutton" id="pickvoice">Choose voice recording<input id="voice-file" type="file" accept="audio/*,.m4a,.wav,.mp3" disabled></label><button id="forget" hidden>Remove voice</button></div>
+<span class="refnote" id="reference-name">No reference selected</span></div>
+<div class="actions"><button class="primary" id="clone" disabled>Speak in my voice</button><button id="device" disabled>Use device voice</button><button id="cancel-voice" hidden>Cancel generation</button></div>
+<p class="hint">Local personal voice downloads about 1.5 GB on first use. A device voice uses an installed voice when available.</p>
+<details class="method"><summary>ElevenLabs voice</summary><p>Use a cloud voice from <a href="live.html#voice-setup">Voice &amp; call setup</a>. Speaking sends the reviewed text to ElevenLabs and uses the configured account’s credits.</p><button type="button" id="cloud-speak">Speak with ElevenLabs</button></details>
+<p class="notice" id="voice-status" role="status">You control when the message is spoken.</p>
+<div class="playback" id="playback" hidden><audio id="audio" controls aria-label="Generated personal voice"></audio><a id="save-audio" download="rentak-message.wav">Save WAV</a></div>
+</section></div>
+<section class="panel evidence"><div class="panelheading"><h2>What the reader saw</h2><span class="tag" id="evidence-source">Awaiting capture</span></div>
+<div class="metrics"><div><span>Capture rate</span><strong id="fps">—</strong></div><div><span>Face tracked</span><strong id="coverage">—</strong></div><div><span>Model input</span><strong id="frames">—</strong></div><div><span>Inference time</span><strong id="latency">—</strong></div></div>
+<div id="evidence-content" hidden><h3>Aligned mouth frames</h3><div id="filmstrip" class="filmstrip"></div>
+<h3>Word evidence</h3><p class="hint">Times mark token emissions within the clip. Each score averages the strongest frame probability for each subword in that word. Similar lip shapes can produce a confident mistake.</p><div id="words" class="words"></div></div>
+<p class="hint" id="evidence-empty">Capture a sentence to inspect its mouth frames, timing and word scores.</p>
+<details class="method" id="actual-test" hidden><summary>Score this take against what you meant</summary><p>Enter the sentence you actually mouthed. Scoring uses the reader's original words, including any mistakes.</p><label class="fieldlabel" for="expected">Intended sentence</label><textarea id="expected" rows="2" maxlength="1000"></textarea><div class="actions"><button id="score-test">Calculate word error rate</button></div><p id="wer" role="status"></p></details></section>
+<details class="method"><summary>How sentence mode works</summary><p>The tracker finds the eyes, nose and mouth centre. It aligns the face and builds a sequence of 88 × 88 grayscale mouth crops at 25 frames per second. A visual-only Auto-AVSR model predicts subword pieces across time. CTC decoding joins these into the sentence you review.</p>
+<p>Chatterbox encodes your reference recording and synthesizes your confirmed text. The local voice path keeps face frames, text and reference audio on this device. Downloaded model files may stay in your browser cache. Refreshing clears this sentence session.</p>
+<p>The reader is an English research model. Accuracy on deliberately silent speech varies across people and recordings. An opaque face covering blocks the camera input.</p>
+<p><a href="https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx" target="_blank" rel="noopener">Reader specifications and research licence</a> · <a href="https://github.com/resemble-ai/transformersjs-chatterbox-demo" target="_blank" rel="noopener">Resemble AI browser voice model</a></p></details>
+</main></body></html>
+

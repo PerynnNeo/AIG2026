@@ -1,0 +1,71 @@
+.setup-wrap{width:min(1040px,calc(100% - 64px));margin-inline:auto}
+.setup-page main{padding-block:clamp(34px,6vw,82px) 64px}
+.setup-page h1{margin:0;color:var(--ink);font:500 clamp(2.7rem,5.6vw,4.8rem)/1.04 Georgia,serif;letter-spacing:-.055em;text-wrap:balance}
+.setup-page h2{font:500 1.65rem/1.18 Georgia,serif;letter-spacing:-.035em;margin:0 0 16px}
+.setup-page .lead{font-size:clamp(1.04rem,1.5vw,1.2rem);max-width:50ch;color:var(--muted);margin:16px 0 24px}
+.setup-grid,.practice-grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(285px,.88fr);align-items:start;gap:clamp(24px,6vw,76px)}
+.setup-card{padding:clamp(20px,3vw,34px);background:#fffefa;border-radius:16px;border:1px solid var(--rim);box-shadow:0 8px 28px #12362508;min-width:0}
+.setup-page .identity{display:flex;gap:15px;align-items:center;color:#e5eddf;overflow-wrap:anywhere}
+.identity button{color:inherit;background:transparent;border:1px solid #708979;min-height:34px;font-size:.86rem}
+.setup-page label:not(.consent){display:block;font-weight:650;font-size:.91rem}
+.setup-page input:not([type=checkbox]),.setup-page select{width:100%;background:white;color:var(--ink);padding:10px 12px;border:1px solid #9aaf9e;border-radius:7px;margin:5px 0 16px;min-height:44px}
+.setup-page input[type=checkbox]{width:1.2rem;height:1.2rem;accent-color:var(--moss);flex:none}
+.account-mode{display:flex;gap:4px;background:#edf2e9;padding:4px;border-radius:9px;margin-bottom:26px}
+.account-mode button{flex:1;min-height:38px;color:var(--muted);background:transparent}
+.account-mode button[aria-pressed=true]{background:white;color:var(--ink);box-shadow:0 1px 4px #193d2526}
+.setup-page .wide{width:100%;min-height:44px}
+.field-help,.setup-note{color:var(--muted);font-size:.92rem}
+.field-help{margin:0 0 15px}
+#password{margin-bottom:5px}
+.field-error,#network-message.error{color:#923b24}
+.field-error:empty{display:none}
+.setup-page .notice{margin:0 0 16px}
+.roadmap{list-style:none;padding:0;margin:32px 0 22px}
+.roadmap li{position:relative;padding:0 0 20px 24px;border-left:1px solid #adbea6;margin-left:5px}
+.roadmap li:last-child{padding-bottom:0;border-color:transparent}
+.roadmap li::before{content:"";width:9px;height:9px;border:1px solid #6c866b;background:var(--paper);border-radius:50%;position:absolute;left:-5.5px;top:.43em}
+.roadmap li:first-child::before{background:var(--moss);border-color:var(--moss)}
+.roadmap li strong,.roadmap li span{display:block}
+.roadmap li span{font-size:.94rem;color:var(--muted);margin-top:2px}
+.setup-facts{margin:18px 0 24px}
+.setup-facts div{display:flex;justify-content:space-between;align-items:baseline;gap:20px;border-bottom:1px solid var(--rim);padding:12px 0}
+.setup-facts dt{font-weight:650}
+.setup-facts dd{margin:0;color:var(--muted);text-align:right;overflow-wrap:anywhere}
+.setup-card p{line-height:1.52}
+.consent{display:flex;align-items:flex-start;gap:9px;margin:22px 0 18px;font-size:.94rem}
+.setup-alternate{margin-top:22px;padding-top:15px;border-top:1px solid var(--rim)}
+.setup-alternate .field-help{margin:5px 0 0}
+.practice-heading,.camera-title,.progress-line{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.practice-heading .lead{margin:6px 0 0}
+.progress-line{margin:24px 0 5px;color:var(--muted);font-size:.87rem}
+.setup-page progress{width:100%;height:7px;background:#dfe6d9;accent-color:var(--moss);border:0;border-radius:10px;overflow:hidden;display:block;margin:0 0 24px}
+.setup-page progress::-webkit-progress-bar{background:#dfe6d9}
+.setup-page progress::-webkit-progress-value{background:var(--moss)}
+.practice-grid{grid-template-columns:minmax(0,1.5fr) minmax(245px,.8fr);gap:18px}
+.reading-card{background:var(--night);color:#f3f7e8;padding:clamp(23px,3.5vw,38px);border-radius:16px;display:flex;flex-direction:column;justify-content:space-between;min-height:330px}
+.prompt-label{margin:0 0 18px;color:#d0dfcc;font-size:.92rem}
+.reading{font:500 clamp(2.1rem,4.1vw,3.4rem)/1.1 Georgia,serif;letter-spacing:-.035em;margin:0 0 28px;text-wrap:balance}
+.paragraph{font:400 clamp(1.34rem,2.6vw,1.85rem)/1.55 Georgia,serif;margin:0 0 22px;color:#c0d2c4}
+.paragraph [aria-current=step]{background:#d8efad;color:var(--night);box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:3px;padding:2px 3px}
+.take-actions{border-top:1px solid #456656;padding-top:14px}
+.take-actions p{color:#edf4e1;margin:0 0 10px}
+.take-actions .controls,.summary-section .controls{margin:0}
+.take-actions .primary{background:var(--lime);color:var(--night)}
+.take-actions .primary:hover:enabled{background:#e5ffc0}
+.take-actions .outline{background:transparent;border-color:#779480;color:white}
+.camera-card{padding:18px}
+.camera-title h2{font:650 1rem/1.3 "Segoe UI",Arial,sans-serif;margin:0;letter-spacing:0}
+.camera-title span{font-size:.81rem;color:var(--muted)}
+.setup-monitor{background:#17372b;aspect-ratio:4/3;position:relative;border-radius:8px;overflow:hidden;margin:14px 0}
+.setup-monitor video,.setup-monitor #camera-empty{width:100%;height:100%;position:absolute;inset:0}
+.setup-monitor video{object-fit:cover}
+.setup-monitor .mirror{transform:scaleX(-1)}
+.setup-monitor #camera-empty{display:grid;place-content:center;justify-items:center;gap:12px;color:#d9e7d4;background:#213d32;font-size:.85rem}
+.viewfinder{width:62px;height:48px;border:1px dashed #99b19d;border-radius:12px}
+.summary-section{max-width:620px;margin:auto}
+.summary-section .setup-facts{margin:0 0 22px}
+.button-link{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:8px 16px;border-radius:7px;font-weight:650;font-size:.92rem;text-decoration:none}
+.setup-page .button-link:focus-visible{outline-offset:4px}
+@media(max-width:720px){.setup-wrap{width:min(100% - 32px,560px)}.setup-grid,.practice-grid{grid-template-columns:1fr;gap:20px}.setup-page main{padding-top:30px}.roadmap{margin-top:20px}.roadmap li{padding-bottom:10px}.practice-heading{align-items:flex-start}.practice-heading button{flex:none}.reading-card{min-height:250px}.camera-card .setup-monitor{max-width:350px}.setup-page .identity{gap:8px}.identity span{max-width:110px}.setup-page h1{font-size:clamp(2.28rem,8vw,3.8rem)}}
+@media(max-width:390px){.practice-heading{flex-wrap:wrap}.setup-facts div{gap:12px}.setup-wrap{width:calc(100% - 24px)}}
+@media(max-width:720px){#auth .intro-copy{display:contents}#auth .lead{margin:0}#auth .account-card{grid-row:3}#auth .roadmap{margin:4px 0 0}#auth .setup-note{margin:0}}

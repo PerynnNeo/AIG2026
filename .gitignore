@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+.rentak/
+__pycache__/
+node_modules/
+test-results/
+*.log

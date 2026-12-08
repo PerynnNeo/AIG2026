@@ -1,0 +1,77 @@
+import {decodeCTC} from "./sentence-signal.js";
+import {decodeAlternatives} from "./live-ctc.js";
+import {loadConversationCorpus} from "./conversation-corpus.js";
+
+// A conservative initial policy for changing someone else's sentence. Numbers,
+// names, content, pronouns, polarity and modal verbs require speaker review.
+const editable = new Set("a an the of to for from in on at by with as is are am was were be been being has have had".split(" "));
+const normal = text => text.normalize("NFKC").toLowerCase().replace(/[’‘]/g,"'").trim();
+const clamp = (x, limit) => Math.max(-limit,Math.min(limit,x));
+const visualRange=1.6, winnerMargin=0.25, riskMargin=0.35;
+
+function compareReading(original, candidate, corpus) {
+  const from=original.words.map(w=>normal(w.text)), to=candidate.words.map(w=>normal(w.text));
+  if (from.length!==to.length || !to.length) return {safe:false,language:0};
+  let changes=0, language=0;
+  for (let i=0;i<from.length;i++) {
+    if (from[i]===to[i]) continue;
+    if (++changes>2 || !editable.has(from[i]) || !editable.has(to[i])) return {safe:false,language:0};
+    const a=original.words[i], b=candidate.words[i];
+    if (Math.abs((a.start+a.end-b.start-b.end)/2)>0.24) return {safe:false,language:0};
+    // Only compare alternatives under an identical observed left context.
+    const sameLeft=i>0 && from[i-1]===to[i-1];
+    const sameTwo=sameLeft && i>1 && from[i-2]===to[i-2];
+    const row=(sameTwo && corpus?.two.get(from.slice(i-2,i).join(" "))) ||
+      (sameLeft && corpus?.one.get(from[i-1]));
+    if (!row) continue;
+    const sourceCount=row.counts.get(from[i]), targetCount=row.counts.get(to[i]);
+    // Unpublished continuations can be pruned, so their missing mass is an
+    // upper bound, not evidence that a spoken word is impossible.
+    if (sourceCount===undefined && targetCount===undefined) continue;
+    if (sourceCount===undefined && targetCount<=row.missing) continue;
+    if (targetCount===undefined && sourceCount<=row.missing) continue;
+    language+=clamp(0.35*Math.log(((targetCount??row.missing)+1)/((sourceCount??row.missing)+1)),0.65);
+  }
+  return {safe:true,language:clamp(language,1)};
+}
+
+export function selectVisualReading(raw, hypotheses, corpus) {
+  const valid=hypotheses.filter(h=>Number.isFinite(h.visualLogScore) && typeof h.text==="string");
+  const original=valid.find(h=>h.text===raw.text);
+  const visualLeader=valid.reduce((best,h)=>!best||h.visualLogScore>best.visualLogScore?h:best,null);
+  function kept(needsReview, reason) {
+    const privateLeader=needsReview && original && visualLeader?.text && raw.text &&
+      !visualLeader.text.includes("�") && visualLeader.visualLogScore>original.visualLogScore;
+    return {...raw,rawText:raw.text,rawWords:raw.words,hypotheses,
+      reviewCandidate:privateLeader?{text:visualLeader.text,words:visualLeader.words}:null,
+      selection:{status:needsReview?"review":"greedy",needsReview,reason}};
+  }
+  if (!raw.text || !original) return kept(true,"unresolved visual reading");
+  const bestVisual=Math.max(...valid.map(h=>h.visualLogScore));
+  const ranked=valid.filter(h=>h.visualLogScore>=bestVisual-visualRange).map(h=>{
+    const evidence=compareReading(raw,h,corpus);
+    return {h,...evidence,total:h.visualLogScore+evidence.language};
+  }).sort((a,b)=>b.total-a.total || Number(b.h===original)-Number(a.h===original));
+  const winner=ranked[0], runner=ranked[1];
+  if (!winner || ranked.some(r=>!r.safe && r.total>=winner.total-riskMargin)) {
+    return kept(true,"competing wording needs confirmation");
+  }
+  if (runner && winner.total-runner.total<winnerMargin) return kept(true,"close visual readings");
+  if (winner.h===original) return kept(false,"original visual reading");
+  if (!winner.safe || winner.total-original.visualLogScore<winnerMargin) return kept(true,"small selection margin");
+  const words=winner.h.words.map((w,i)=>normal(w.text)===normal(raw.words[i].text)
+    ? {...raw.words[i],rawText:raw.words[i].text}
+    : {...w,rawText:raw.words[i].text});
+  return {...raw,text:winner.h.text,words,rawText:raw.text,rawWords:raw.words,hypotheses,
+    selection:{status:"selected",needsReview:false,reason:"visually supported grammatical alternative",
+      visualGain:winner.h.visualLogScore-original.visualLogScore,languageGain:winner.language}};
+}
+
+export async function decodeVisualWindow(values,dims,tokens,{alternatives=false,rerank=false,corpus}={}) {
+  const raw=decodeCTC(values,dims,tokens);
+  if (!alternatives && !rerank) return raw;
+  const hypotheses=decodeAlternatives(values,tokens,{exact:rerank});
+  if (!rerank) return {...raw,hypotheses};
+  const local=corpus===undefined ? await loadConversationCorpus().catch(()=>null) : corpus;
+  return selectVisualReading(raw,hypotheses,local);
+}

@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#163b37">
+  <title>Rentak · Communication</title>
+  <script src="account-context.js"></script><script src="account-scope.js"></script>
+  <style>:root{color-scheme:light;--ink:#152f2c;--muted:#49615a;--deep:#163b37;--accent:#d9ee87;--teal:#216554;--line:#d4dcd0;--paper:#f6f7ef;--white:#fffef9;--sub:#e9eee2;--amber:#8d4c1b;--warm:#fff0d5;--serif:"Instrument Serif","Baskerville","Georgia",serif;--sans:"Inter","Segoe UI",Arial,sans-serif;--mono:"IBM Plex Mono",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.46 var(--sans);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default;opacity:.48}
+a{color:var(--teal)}
+:focus-visible{outline:3px solid #ae520f;outline-offset:3px}
+button,select,input,textarea{touch-action:manipulation}
+button{border:0;background:transparent}
+.sr,.skip:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip:focus{position:fixed;z-index:50;top:8px;left:8px;padding:12px;background:white}
+.shell{display:grid;grid-template-columns:218px minmax(0,1fr);min-height:100vh}
+.workspace{min-width:0}
+.rail{position:sticky;top:0;height:100dvh;min-height:550px;display:flex;flex-direction:column;background:var(--deep);color:#f3f7e8;padding:30px 15px 21px}
+.brand{display:inline-flex;align-items:center;gap:11px;font-weight:700;font-size:22px;letter-spacing:-1px;color:inherit;padding:0;text-align:left}
+.rail .brand{margin:0 8px 46px}
+.mark{display:inline-flex;width:32px;height:32px;justify-content:center;align-items:center;gap:2px;border-radius:10px;background:var(--accent);transform:rotate(-4deg);flex:none}
+.mark i{width:3px;background:#244b3d;border-radius:2px;height:8px}.mark i:nth-child(2){height:14px}.mark i:nth-child(3){height:19px}.mark i:nth-child(4){height:12px}
+.rail-label,.eyebrow,.cap{font:600 11px/1.35 var(--mono);text-transform:uppercase;letter-spacing:1.05px}
+.rail-label{color:#a7c1b4;margin:0 12px 10px}
+.rail-set{display:grid;gap:5px}
+.navbtn{display:flex;align-items:center;gap:12px;min-height:46px;width:100%;padding:10px 12px;border-radius:10px;color:inherit;font-weight:550;text-align:left}
+.navbtn:hover{background:#2b4f47}.rail .navbtn.active{background:var(--accent);color:#173c32}
+.rail-support{margin-top:auto;margin-bottom:13px;border-top:1px solid #49645a;padding-top:18px}
+.rail-foot{font:10px/1.4 var(--mono);letter-spacing:.3px;color:#b6cbbf;padding:12px 12px 0;border-top:1px solid #49645a}
+.icon{width:20px;height:20px;display:inline-block;flex:none;vertical-align:middle;background:currentColor;mask-image:var(--glyph);mask-size:contain;mask-repeat:no-repeat;mask-position:center;-webkit-mask-image:var(--glyph);-webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;-webkit-mask-position:center}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px clamp(24px,4.2vw,64px);min-height:65px;border-bottom:1px solid var(--line);background:var(--paper)}
+.top-left,.top-right,.inline,.tag,.btn,.sm-action{display:inline-flex;align-items:center;gap:8px}
+.top-left,.top-right{min-width:0}.top-right{gap:12px}
+.topbar .brand,.dock{display:none}
+.device-label{font-size:14px;font-weight:650}
+.device-label .icon{height:17px;width:17px;color:var(--teal);margin-right:5px}
+.tag{width:fit-content;line-height:1.2;color:#31594c;background:var(--sub);font-size:11.5px;font-weight:650;padding:6px 9px;border-radius:999px}
+.tag.outline{background:transparent;border:1px solid var(--line)}
+.tag.warn{background:var(--warm);color:#794218}
+.status-dot{height:7px;width:7px;border-radius:50%;background:#91d59a;display:inline-block}
+.topbar .sm-action{min-width:44px;justify-content:center}
+.stage{max-width:1320px;margin:0 auto;padding:28px clamp(24px,4.2vw,64px) 48px;outline:none}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:0 0 21px}
+.eyebrow{color:var(--teal);margin:0 0 8px}
+h1,h2,h3,p{margin:0}
+h1{font:500 clamp(37px,4vw,55px)/1.02 var(--serif);letter-spacing:-1.8px}
+h2{font:500 28px/1.12 var(--serif);letter-spacing:-.6px}
+h3{font-size:17px;line-height:1.25;letter-spacing:-.25px}
+.lead{margin-top:9px;color:var(--muted);font-size:15px;max-width:63ch}
+.mini{font:600 11px/1.4 var(--mono);letter-spacing:.5px;color:var(--muted)}
+.muted,.helper{color:var(--muted)}
+.helper{font-size:13px;line-height:1.45}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}
+.home-grid,.two-col{display:grid;grid-template-columns:minmax(0,1.07fr) minmax(0,.93fr);gap:20px;align-items:start}
+.card{background:var(--white);border:1px solid var(--line);border-radius:19px;padding:22px;min-width:0}
+.card + .card,.stack>*+*{margin-top:14px}
+.home-grid>.card+.card,.two-col>.card+.card{margin-top:0}
+.cam-card{background:var(--deep);color:#fafced;padding:0;overflow:hidden;border-color:#1b4039}
+.cam-top{padding:17px 19px 10px}
+.cam-top .section-head{margin-bottom:0}.cam-top .section-head h2{font:650 17px/1.2 var(--sans);letter-spacing:-.4px}
+.cam-top .tag{color:#e9f3d5;background:#34584b}
+.viewer{isolation:isolate;position:relative;margin:0 12px;height:clamp(115px,13vw,163px);overflow:hidden;border-radius:9px;background-color:#24483f;background-image:radial-gradient(#587062 0.8px,transparent 0.8px);background-size:14px 14px}
+.viewer video,.viewer canvas{width:100%;height:100%;display:block}.viewer video{object-fit:cover;transform:scaleX(-1)}
+.view-caption{position:absolute;bottom:6px;left:9px;font:10px/1.3 var(--mono);color:#d9e7cb;background:#24483feb;padding:2px 5px;border-radius:3px}
+.cam-controls{padding:13px 17px 16px;display:grid;gap:9px}
+.cam-controls .btn{width:100%}
+.sample-row{display:flex;align-items:center;justify-content:space-between;gap:8px}.sample-row label{display:flex;align-items:center;gap:6px;font-size:11px;color:#d6e6d4}
+.sample-row select{font-size:12px;font-weight:600;background:#335347;border:1px solid #678171;color:#fff;border-radius:6px;padding:6px;min-height:34px;max-width:150px}
+.sample-row .sm-action{color:#eef6df;min-height:39px;font-size:12px}
+.btn{min-height:47px;padding:10px 15px;border-radius:10px;justify-content:center;line-height:1.2;font-size:15px;font-weight:650;text-align:center;letter-spacing:-.1px}
+.btn.primary{background:var(--deep);color:var(--white)}.btn.lime{background:var(--accent);color:#17392d}
+.btn.secondary{background:var(--white);border:1px solid #a8b8a9;color:var(--ink)}.btn.soft{color:var(--teal);background:var(--sub)}
+.btn.danger{color:#762d20;background:#ffe7dd}.btn:hover:not(:disabled){filter:brightness(.96)}
+.btn .icon{width:18px;height:18px}
+.sm-action{font-size:13px;font-weight:650;color:var(--teal);min-height:40px;padding:4px 3px;line-height:1.2}
+.sm-action:hover{text-decoration:underline}
+.sm-action .icon{width:15px;height:15px}
+.pillbar{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 14px}
+.pill{padding:8px 12px;min-height:38px;border-radius:999px;background:var(--white);border:1px solid var(--line);font-size:13px;font-weight:600;line-height:1.2}
+.pill[aria-pressed=true]{background:var(--deep);color:var(--white);border-color:var(--deep)}
+.phrases{display:grid;gap:7px}
+.phrase{display:flex;align-items:center;gap:11px;text-align:left;width:100%;min-height:49px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:#fbfcf5;color:var(--ink)}
+.phrase:hover{border-color:var(--teal);background:#f1f5e9}
+.phrase .badge-icon{width:33px;height:33px;display:grid;place-items:center;background:#e8efdf;color:var(--teal);border-radius:8px;flex:none}
+.phrase .icon{width:18px;height:18px}.phrase .arrow-end{margin-left:auto;opacity:.7}
+.phrase strong,.phrase small,.list-text strong,.list-text small{display:block}
+.phrase strong,.list-text strong{font-size:15px}.phrase small,.list-text small{color:var(--muted);line-height:1.3;font-size:12px;margin-top:2px}
+.phrase-copy{min-width:0;overflow-wrap:anywhere}
+.typed-shortcut{grid-column:1/-1;display:flex;align-items:center;gap:13px;padding:14px 18px;border:1px solid var(--line);border-radius:13px;background:#e9eee3;text-align:left;color:var(--ink)}
+.typed-shortcut .icon{width:24px;height:24px}.typed-shortcut .end{margin-left:auto;color:var(--teal)}
+.typed-shortcut strong,.typed-shortcut small{display:block}.typed-shortcut small{color:var(--muted);font-size:13px}
+.review,.partner-card{padding:clamp(23px,4vw,45px);background:var(--white);border:1px solid var(--line);border-radius:20px}
+.review .cap,.partner-card .cap{color:var(--teal)}
+.quote{font:500 clamp(32px,4.5vw,55px)/1.08 var(--serif);letter-spacing:-1.25px;margin:21px 0 28px;overflow-wrap:anywhere}
+.actions{display:flex;flex-wrap:wrap;gap:9px;align-items:center}.actions .btn{flex:1 1 auto}
+.link-row{display:flex;flex-wrap:wrap;gap:16px;margin-top:9px}
+.review-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:18px}
+.notice{padding:12px 14px;background:var(--sub);border-radius:10px;color:#284c40;font-size:13px;margin:12px 0}
+.notice.warn{background:var(--warm);color:#6b3d1f}
+.repair-list{display:grid;gap:10px;margin:15px 0}
+.repair-list .phrase{padding:13px}
+.partner-card{background:var(--deep);border-color:var(--deep);color:var(--white)}
+.partner-card .cap{color:#d5e6cb}.partner-card .quote{font-size:clamp(40px,6vw,82px);margin:28px 0 36px;max-width:19ch}
+.partner-card .helper{color:#d5e6cb}
+.partner-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:17px}
+.back{margin-bottom:13px}
+.book-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.book-item{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;min-width:0}
+.book-item strong{font-size:17px;line-height:1.2}.book-item p{margin:9px 0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.book-item .actions{margin-top:auto}.book-item .actions .sm-action:first-child{margin-right:auto}
+.row-split{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.book-toolbar{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;margin-bottom:15px}
+.book-toolbar .pillbar{margin:0}
+.filter-input{max-width:255px}
+label.field,.field{display:grid;gap:6px;font-size:13px;font-weight:650}
+input[type=text],input[type=search],select.clean,textarea{width:100%;min-height:44px;background:var(--white);border:1px solid #9eafa1;border-radius:8px;padding:9px 11px;font-size:15px;font-weight:450}
+textarea{resize:vertical;min-height:85px}
+.form{display:grid;gap:14px}.form-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form .helper{font-weight:400}.check{display:flex;align-items:center;gap:9px;font-size:14px;min-height:38px}.check input{accent-color:var(--teal);width:18px;height:18px}
+.form-error{color:#862e25;font-size:13px;min-height:0}.form-error:empty{display:none}
+.stack>.notice:first-child{margin-top:0}
+.progress{display:flex;gap:5px;margin:14px 0 6px}.progress b{height:9px;flex:1;border-radius:6px;background:#d6dfd2}.progress b.on{background:var(--teal)}
+.cue-word{font:500 49px/1.05 var(--serif);letter-spacing:-1px;margin:12px 0}
+.cue-message{color:var(--muted);margin:0 0 12px}
+.studio-side .pillbar{margin-top:12px}
+.form-footer{margin-top:5px}
+.metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.metric{min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--white);padding:13px}
+.metric span,.metric small{display:block;font-size:12px;color:var(--muted)}.metric b{display:block;font:500 27px/1.25 var(--serif);margin:3px 0}
+.lab-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;table-layout:fixed}
+.lab-table th,.lab-table td{border-bottom:1px solid var(--line);padding:8px 5px;overflow-wrap:anywhere;vertical-align:top}
+.lab-table th{color:var(--teal);font-size:12px}.lab-table tbody tr:last-child td{border-bottom:0}
+.empty{padding:14px 0;color:var(--muted);font-size:14px}
+.timer{font:600 34px/1.2 var(--mono);color:var(--teal);margin:10px 0}
+.tools-menu{display:grid;gap:7px}.tools-menu .navbtn{background:var(--sub);color:var(--ink)}
+.rail-support>.sm-action{color:#e1edce}
+.slot-fields{padding:12px;background:var(--sub);border-radius:10px}.slot-fields summary{cursor:pointer;font-weight:650;color:var(--teal)}
+.slot-fields .helper{margin:8px 0}.slot-fields fieldset{border:0;border-top:1px solid var(--line);padding:11px 0 0;margin:10px 0}.slot-fields fieldset textarea{min-height:53px}
+.choice-set{border:0;padding:0;margin:13px 0}.choice-set legend{font-size:13px;font-weight:650;margin:0 0 6px}.choice-set .pillbar{margin:0}
+.draft-line{font:500 26px/1.12 var(--serif);margin:8px 0 3px;overflow-wrap:anywhere}
+.narrow{max-width:780px}.callouts{display:grid;gap:11px}.callouts strong{font-weight:650}
+dialog{position:fixed;border:1px solid var(--line);border-radius:18px;padding:22px;width:min(440px,calc(100vw - 32px));color:var(--ink);background:var(--white);box-shadow:0 15px 60px #142b292c}
+dialog::backdrop{background:#142d2a70}.dialog-close{margin-left:auto}.dialog-body{margin:13px 0 18px}
+.stage [data-hidden], [hidden]{display:none!important}
+.large{font-size:18px}.large .lead,.large .phrase strong,.large .btn,.large .field{font-size:18px}.large .helper,.large .phrase small,.large .sm-action{font-size:15px}.large .quote{font-size:clamp(42px,6vw,78px)}
+@media(max-width:1100px) and (min-width:761px){.shell{grid-template-columns:183px minmax(0,1fr)}.rail{padding-left:10px;padding-right:10px}.stage,.topbar{padding-left:24px;padding-right:24px}.card{padding:17px}.cam-card{padding:0}.home-grid,.two-col{gap:13px}.rail .brand{font-size:20px}}
+@media(max-width:850px) and (min-width:761px){.sample-row{align-items:flex-start;flex-direction:column;gap:0}.two-col{grid-template-columns:minmax(0,1fr) minmax(0,.83fr)}}
+@media(max-width:760px){
+  .shell{display:block}.rail{display:none}.topbar{padding:9px 16px;min-height:52px}.topbar .brand{display:inline-flex;font-size:19px}.topbar .mark{width:27px;height:27px;border-radius:8px}.desktop-only{display:none!important}
+  .topbar .sm-action{min-height:34px}.top-right{gap:5px}.topbar .tag{font-size:10px;padding:5px 7px}.stage{padding:19px 15px 94px}
+  .dock{z-index:5;display:flex;position:fixed;bottom:0;left:0;right:0;background:#fbfcf5ed;backdrop-filter:blur(12px);border-top:1px solid var(--line);justify-content:space-around;gap:2px;padding:5px 5px max(6px,env(safe-area-inset-bottom))}
+  .dock button{flex:1;min-height:49px;max-width:130px;display:grid;place-items:center;align-content:center;gap:3px;padding:3px 2px;color:var(--muted);font-size:10.5px;font-weight:650;border-radius:9px}.dock .icon{width:18px;height:18px}.dock .active{background:#e5edd8;color:#1d4d3d}
+  h1{font-size:38px;letter-spacing:-1.4px}h2{font-size:24px}.lead{font-size:14px;line-height:1.4;margin-top:5px}.eyebrow{font-size:9px;margin-bottom:5px}.page-head{gap:9px;margin-bottom:14px;align-items:flex-start}.page-head .btn{font-size:12px;min-height:40px;padding:8px}
+  .home-grid,.two-col{grid-template-columns:minmax(0,1fr);gap:12px}.typed-shortcut{grid-column:auto;grid-row:2;padding:10px 12px}.typed-shortcut small{font-size:12px}
+  .card,.review,.partner-card{border-radius:13px;padding:15px}.cam-card{padding:0}.cam-top{padding:11px 13px 8px}.cam-top .section-head h2{font-size:15px}.cam-top .tag{font-size:10px;padding:4px 7px}
+  .viewer{height:89px;margin:0 9px}.cam-controls{padding:9px 11px 8px;gap:3px}.cam-controls .btn{min-height:41px}.sample-row select{min-height:32px}.sample-row .sm-action{min-height:33px}
+  .section-head{margin-bottom:9px}.pillbar{gap:5px;margin-bottom:10px}.pill{font-size:12px;min-height:35px;padding:6px 10px}
+  .phrases{gap:6px}.phrase{padding:6px 8px;min-height:46px}.phrase strong{font-size:14px}.phrase small{font-size:12px}
+  .back{margin-bottom:6px;min-height:34px}.quote{font-size:38px;margin:16px 0 23px}.review-meta{margin-bottom:14px}.partner-card .quote{font-size:46px;margin:18px 0 26px}.book-grid{grid-template-columns:1fr;gap:8px}
+  .book-item{padding:12px}.book-item p{margin:6px 0}.book-toolbar{gap:9px}.filter-input{max-width:none}.book-toolbar .filter-input{width:100%}
+  .cue-word{font-size:39px}.form-row{gap:8px}.metric-grid{gap:5px}.metric{padding:8px}.metric span,.metric small{font-size:10.5px}.metric b{font-size:22px}
+  .notice{margin:9px 0}.lab-table{font-size:11px}.lab-table th{font-size:10.5px}
+}
+@media(max-width:345px){.topbar .tag{display:none}.form-row{grid-template-columns:1fr}.actions .btn{width:100%}.sample-row{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+.icon[data-icon="chat"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAAEIElEQVR42u2ZP4gdVRTGvzNv3hr/JRgFJRC0EAOCcVWwMKwGNFYWWiZVLARBNDYWNoplwFQpRItoClFQMNG1MYUWQggGRCzEYJVCEBE0BDe7+2Z+Fn4TLsO83ffezvuT5R0Y7sx7c+89373nnHvON9Jc5jKXucxluwnQAWLKOuSDvBeDgImIwvcREUwaXERQzZ8+Dw0IyCOiByxJelPSPv+VTWpj3PYkvR8RJwYB1Q9M1+3TwDVmQz4cyQUSMM8aTAmsA70pAVkHVn1/eiNQsYGZHZK0LGlBUmEzC0n/uGXcruM5bpHUlVRaj66kjyLixdSvq055DUxmMM9I+tKdi2SCY5JOG1w5AUCSdI+kryTd7znXJR0FkPSKpNXGxQUyIIAHgRWbWc8twKtTDNl7gd+sRwGs+f6Jyvwaw7Pbg4ndFgb1WuVbBj3JK/fc9wK/eoHXrNt7fc+oBNABd6qc8Kx/X5jiDlVB6knrVEXdM3VAeR/bTYPFNaDRZ/x7q7r3OV9Kz1XU/Gut/uIg6UQWEWWqfHK4lWPYjaxp3LoO/aJ0PsKEkaQiexxhooWMICT9GRHr9VDckDn0lXxYMG53S/pU0sGWAJUe5xLwsqQL3qli2IGG3aHcK/i6pEPOsbotHLJh/9gv6d2IODCqf+YjJou/1/q3kX13amNrEoAKm90pSXskPW9zacPkQtKPkt7eSvTMR6lLHC7f8jVTko8YWmNM+Vzms6icKCDvVDGGBS7aWJFtJXNA2wFQNm0KKwlEsVkqlPU5PNMXV4ZmWMbCZAUN2XVnEEB5rYRYBG7+f5Emv1PmBXvOH08mi42kqxum7W4XXRH2XLUCHK0XUpud5m3USkkyfAdw0bpUel0B9rmqzfquhtvP3HnV1eslYId5h2yQmiZVasQr83U38ENCC1R8wlng1ooLaSyQKtoXeEjSRdtoRV9d9sGHpCuSjkTEL/WCDOg6I39c0sfum20h37td0p2eu3R2vyzpBZtibOjjyS597pVYSZifVC541zp1Qh24D/i+ZaKx2pmvTdYMZC3XGUlgf8PAZcIEATyc9OkkbOtV/7/WMoO6vBmYvCE+ViXCz5KWJL0h6Smb2m3uU4X263W++x2TdFzSTQ6xC2Zat1JWZJJ+kvSBpC9sztnQCWzqaMBuYCfwbWICAI8m75xKolAlx4FdjlK7Rrh2us2a9Br1Q1c62Dc1QHuBB4Dzfv7X7d/AOzP70Q3I7VfnamfBYeByEjwA/gIeq/Xb8tX6ae32XMIvF4lpVWDOAIsp26lZ/cZaA9RLol51/0n9/RuhfEgryl5CPx2JiMMOp51R+LRp7dD5JCUC+AN4bkw891gBVYnrS4nffAfcNcwn91kF9wiwBOyYtr+0tlOtHHJj/o45LKiQVM5AJTuXG07+A7Z16YrrnY0fAAAAAElFTkSuQmCC")}
+.icon[data-icon="book"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAAElUlEQVR42u2aTYgcVRDH/zUzu8ka3V1NDhIUjAQVyZqDGIiJGDUIHhTEg4EYEr1oboLC4lkP8Wg86CWKGkFXXCVB0IvHyAriR8xlY5R4iGIOGuPH7s50/zxstT6K7tmZYT8OdsHQ093vVdW/6j/v9VS1VEsttay5AA3A1lqHJNkAhk1SI5mPmWV+rykpNzP60Nd0Hbmft4pb6fXljH4TaPmxWTFmM3BFmGM96G0GHUNV49yH1lJ6rcJYy8w6FfeulrRV0nWSHpY0IulBSeclvSzpDTO7nEQ7SzMGNCQpycidkiYlPSDpjKTTruuEpDkzO11F0bLsWRmlCgc8GvdIukbSfZK2OZAbugTpnKSjko6Z2Z8prQKQnZKekfRIF125pFOS2pJekzQn6VNJv/ZE6yKdwGPAGeAc5bLgn7lwrZOcfwccBkaCjd3AdDIuB+aBdjiP+gq5APwAvJhmvHKVAba6skIyN9CpAPdNAJY6BzALPAnsAE4EINHpb4E/Smx0XOdcuP5QwoDS1UbAniTiWVDwC3ASeAvYC9zrc24FjoVALARgdMnmV8BB13Wz637WbZ0Kc4sMZsB0WBlLAe3ySW2fdBY4CNwCXFtFU/8+4WDbIbod19kJQL4ADhSrW9UK5rZvB6aSgABM9QJod0IdgONxBUyW0mZC11YyZjvwekKRPBy/BPal/A+6/l2qg+2J4Nt7gwB635UP97C3NMLeMuHO50lmDoesdt2z/Hc95Lr3LAWo0cPemvuTwJJPAGaWm1nmxod9D/m5eKLwYZ+YGUWAzCzrptfv5b7cd5ZytqEVEDeeOaXi7j/mGen084jUq6wIoAAsOp2tBJBVAbQWUgOqAdWAakA1oBpQDagGVAOqAdWAakD/V0AtDV7Et5KA9N0tqNCjoqOxIoDcaBOQvGDhf6OzqvZIL//Qk6ZA1s2u2857af+0eqz6IGk+GNsoaaekDZKekDQr6aiZnfX76/AIVIDOvfrTlHRA0n5Jn0v6TNJFM5txux3/COgsB6D1wJiku7XYdZiQdJekqyRtTsbdL+kQ8Kakl8xstqKYjpe6hoBHtdhK2eb39v6HmVlJlyS97Rk/LulK9dlJSwuNRWGwDfxWUaP+28uy86GuPQe84k2sj0JJeDuwH/g6GV8U4tslxf5CLgGXk/EA7yoUGlsVTbCi/IRzeEzSgp8PJ1xeH+a2/bhO0lOS9iVUbTp1PpC0xa91XOdQF7Zkbns06Rnhxw29UC7zVSdSZdiPf0n6XdJJH/uqU+VpLTbDUmDjJfa2+Lw8FCE/lPSCpF1OwZsk3eHBGQlbTeHbTNKPraxNDwFHgJ+Ai95cmgYmnSqbgPGSuaM+5kKgUlbSSsmT3tOUd/PK/NkE3OZ6nwe+B8479Y50bXiVKBsHru/S4iiauLHzsBF4DvgxAGsnQADeAXaEon2jrOsQCvcjwI39gmlUZK7pSq3CWAQ26RFNZToAaZQ5VthJbLe6+bjkewrutA268yfvLoxKetx/Tx+b2Uy6qvb7RDCoX1qG9xusjDpVGVkusdUA5ku2eedhdSNbSy219CX/AOB5hralxF6NAAAAAElFTkSuQmCC")}
+.icon[data-icon="tune"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAADjklEQVR42u2aP4hUVxTGf2dmNhutwiYKm0gKFTYGlIAoxm3TyQrBILEUAoJCmuCfws5GCKliJWghlkpAsUqVIihrMCi4+Kex2SCIlSHu7sy8L8334DE6O29m3pt9A3Pgcu+8e9+9M+e795zvfgxMbGITm1jGoszJJdW8RrqOAEVEMnaeklQfpK+SCEmKiJCkz4B54JC77gB/RsRyOmYckAnXRyS91Lv2UtKR7NjSERpiSzQiYlXSAnDLz5rA1HvahyPitqRpoDXgeklPlIf1mqQtkv6R1JTUMipPXORnTY/5uGiEGl32/kHgDLC5j7MWjmIzwCzQBurAOeBnjzkNXDQis8APkvb6nSTnOum434FLwKojp95BxmWbpNcazlJklrJzu73UMWYY+8lzNt6HUC0i2pK22WNrHTmkrOiZuPRjLeBDYG+eRIikS5KSglA6K6nmcraj74GktQHnX5K0y+jXenpS0hww7XMRfaCyBbgGbPXnOvDU7TmfLQGvgK+Aj4BNfZyh9Ps8i4iVXPks+4sHjHQLGU+udWkvFJXzcvOwAUu9n8Q6xDpRKPXxF8++r4hojx31Wc87qffGhpxmvSppH/C9g8AycDMi/upAqLrXB+/3uqSdkq52CaW/Svrc44KqXPC6bImIiJakx8CXJpoNz5E42X0A3IuIryVNDZAwR0tOJV00Eiuu/5P0MBOO37o+V4kr+DrktOb9P+9kC/AIOBYRTyTtBm4CO9z3L7CYIayFolI0OW26Pur3Nrk+0dE/ChuanOY96O0SkCmNnLbd97ekLzx+t6Rnft4eETpDkdO6vX4KOOF9Ow28BZ4Du3y1Tp//YoJaKyHSFUtOJT3OEM0kg9qq23dHLcgMSk4bLnkSazq2VmKJkVOfAZXVZKSkNS85zUOjyiCvpVwf+phjDvgG2O/gcR1YjIg3Y6GsZgjuZkk/dtETFiXNd4bjjVJO8yqrF4DzTgVJF2V1J/CiR+gvXznNgdIBk9qVTNh/KGm5Q3e4WyY5LeJHpkR1u0vq9e8i4jdJM1ZYjxu5BvCHUdtw5bSXpQT2hteedj1r9PJSqJEpp0VRnFaVlNNelqLwrdeckXTFz5tVUE57WRqt9gCXTXinPPcj4BPg00ykuw+cNBrJhiqnOSLdhYzG3U1Z3V4V5XRdVdWkdb3Eej+TWBsjU04LQmq8qU+lyWmJf8xIxgaZiU1sYtW3/wHm+4XkLNzvBwAAAABJRU5ErkJggg==")}
+.icon[data-icon="case"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAAC70lEQVR42u1ZPW/UQBB9z+cEkXRRpDRQoUOAKBCClh5R09MhWiQKCioooKBECfQp6Gj4EzQgJBpKigBSkKKgU+Bi76PIbLAcf9357rwgP8nyFefxvN2ZN+NZoEePHm3AtgYkcRZ2vDmS6mw1jExQNtnmxSQlaRnAOgC1sOef3SU59rYXRigTZhsA3gC4Yk5FUxJyZu8DgJsA9hYafpJiu9/TERL9hZvw8kjt/txsD6bxLWrJ7dBWV3b5XZ/kyu/UrczviRHPQCUjAKn9/m4XMwSrnhWAJQAXMgt80MaheEZRmJhjL0g+njB81wHsZHyJQiB0bM8EY8nCsS7cHYBTM3WgYuWijKSeCJcZF9RCFZVKo3ZAMmlMSNKAZFojBpCU34XEpHbcwO/UbPwu6RaqcjDxBTgv7SwjI+k6gAcAhgWK5BN6DcAZC52opSh4+78AfK6w4QBskXxZRupEmEm6IWmkZnC5+7RwE9rYLKpXzJERgHNWsVdNvQYTdhqaQbeimjbp0MTkCclHkmKfU1lCMclE0haAu/bQkpHqrgMuz3tZzRoC+HYUeXRForCRq/y3AbyznUo7JOJl/m2md1wFcNqaZJap3GEuDL6S3AlleySNcwLh6mQ7H9PLll+h7BCr8i9umLRlzeSiv65rfWhC6KcV2bTjaPOFOJmWkF+JV5L2GhbLReBS1cdpE0LXAh7waJqQSwOrQ4OqPIobGvhnENcMLgDgDoD3GdnsOsS2AVwukPDGO/SJ5MeACuuorWyvBFZYo7aEHElnwz/X4c7A/JjrGCs49IR6Qj2h+RXWY9Im25HqJGbOi9/k9XGDAcWBybXrePGdyberGqYUEVrO/XEoaT+g1mcllzJRHaEvuS/D7QBTxS/4PoCRDUhUNpc7a83omg1MQhSO1CLpIcmn2blc2eT0qqQfChvPUDU5LZhtXwRwH8D5QCReGXHYJPnaR1XtWWzmKCVYlPnImgfY8rh+fpJXfdzTo0ePHv8p/gBdL95Z0YffqAAAAABJRU5ErkJggg==")}
+.icon[data-icon="chart"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAACw0lEQVR42u2ZK2wUURSG/zM7pS9WNk1WkVRWFQmGBBAEBR5RAUHgwGBB48EikGhESQgCQiuAEmR1BQISCIR2dz5Ez6TDZF+zszM7s5mTTOZxn/+cc+9/7jlSIzUXIACCeQFj/Z5rDQbYAs6VDQqwqY0HtLzDR5zID+Cmf2uVbBmtaawZA9aBv0DkoPbK0FLCMgJgPWv7vovdzJAUJsqRtFTGBuT3TUkfJB0AD5JleTrtpDT0qWgNxeYFvOBUusCGW00wkYaSyhrwXLR0JEWSjiW1JLXdapQX0KzkyOdmbu69XGuoApK2DKs7oIklLNuN8p/YG3dNVBqQmUW+2AVYEaCCkt2oDeAO0C5KQ0EZZmZmAFuSvkh6Juk9sFoEr5WhodgX25a0LOmXpE1J11Ll9TG5hPsUu1QUNUgwI36xeQFUuDTEOshDdp7p1RqQk2NvLkwuZnrgBrADbFchmBLmIMsIOC/ppX++DBya2SugNSvNBTnbXXDf7KefWS7NerPJO/Af7yN0xv9d9207qBoNNMTaAGoAzRZQNOJ9UBkjjhBZ6k4V0LIP3vNrZUjdFUldncbYlkb0G/dpkhaKBhT/sY/ex1nnob1UefJ51/lq1Se5P0Sre97foqTvkg49YkTe2PZRIrb9ORXwiO93gX3gYSJz8V+izK9F4LHXvTUkJxQAa8BTYBe4mstHHBdQXkc0S9ssdcOccTaA0G29ZWbdEZMK3MSy1A2yOLpZAJlP3gD6RXa8fKwo0BTqRh64nBhQd9hfreMRfA24nUhxzErwObwzs6/pkLINObx1JB04X1Bywktj5pCuS3qdXGfhiBhaTH7H/l4Vk+tKaku6Z2Y7yV0w7Jch8EjON0lPJN2XdMaLFyqmpedpIrcxOOCipCveqArObOTzfiPp7YkOLJo6oamCucxhgcQqHjOiqsUEG2lkHuQfm5X99zYjmD8AAAAASUVORK5CYII=")}
+.icon[data-icon="device"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAACy0lEQVR42u2aTYsUVxSGn9M9Ex0ZRIKjkq2CExCyDpid/oa4ycKFv2AIGaM/we1km10CElchq5BNAiG4El24kMAgAxFBNCBmPrr6ceEpKIYZme6qmunIPXCo7oJ6b733nHNvcd8DxWbbogsQddgBloARMT6y2VAHPWAOjyRC6qCeTfUycA04C4yBSYjWEbkH/BkRG+owIqrDjMwwrxfV+3ZnL9TVLiI1cZqpy+pGvsi2uqlutfTabh8KKTXUgbqk/pOD73QYoaqBdyPHm+uthtT5iNhRV4A7wDYwD7wE1oBfE/OgK1Vda0vACvA5MAKGwFPgAlABRIS91I56TP1dHWeaVeqXHeE/SdxRpvHlvlZT1MjrKfVNI03WMw3nkvA0fjyxv03MGv/rvH/gtJubcgPcBBZ2bYijNgtNTthujP8mxZo2lJ2nQNZItB1nwAdmhVAhVAgVQoVQIVQIFUKFUCFUCBVChVAhVAgVQoUQ053LcYDD/Jjg+KqaaUJHqsB1SagWwNRPgVXgXEYq9jl9DeCHiPg+/89ehNRF4C5w6YCPXFGfR8Qvs7YoRKbaIrCcM77Nu7Pq/bw+t/5sFlY5d2tMqYs+A24Cb4CPMgP28wXgL+C7hlwyeM84vaZc87lR1s4gQ3VH/Qk42aiVPWsoIh7mZBxTRzkRrd5vbgqNaAy8yvSqgNPq+Yj4u9ZxImJ9wraA7YhQ/aIRqQr4l5411vm8rqVyt5nC1M/q+Ta46vVU7qr01+qpptjWh8Y6jIgqpcI/GlrqAHgNPE5MJxjfTM+LeW+Hd7rtj8BXmZqjw+hRuN1Qwbc6UMC3UldVfaR+kspe/59njV6FW3vI8tN6bQ/Upd7E4vf0K9SRuqrezS6Qcb7ceAKvsnZ+U79RP25DJrr43MnfZ4ATLXbm9eaETduXEF21lrUt3FzJBsC4TZNFdNzHEP/Xr/SZtbfvvdn955le7wAAAABJRU5ErkJggg==")}
+.icon[data-icon="type"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAAFCUlEQVR42u2ZXYhVVRTH//vcuTOjaUkploRFYSGUfRH0TU3RhwmlLxlOQaDlSxQFCT7YUzIQZdZTgg9SD0EPgohUFBhIDyV9GKT4YBJBaFkYZjpz7/n18t+029y5d85thLlyFxz2uXvvs85e+7/2+q91rtSXvvSlL3053wUIQPB9cV4Zlra9ikwBXA7sBY4CD/QsUkDd7ev8K38D10dje+7cAHOAg0DTxgB86LGBXjJowIt+0kZMuG36fslMQKnKy8sQApJW5bZKGpD0qMeLXopmc4HjQOmrCTSM1OeeU+sFg2puN2buRmIYwH12u1ovuJwkrXRbkzQh6Wv/brhdNePdLh5y4CEjEdH4FVjv+4aROgZcNqN5ydGtAHYkvAPwtsf3+/cZt2tnbAhPgsEcB4N4fsaBERu60ehEgz6ZsQgl3POYFz3uRR9JAsWSLDj8AVw13ZyUBpuu0U8Q+ipxqyaw2f2DwBDwWYbSm//rxeciIU6CwZXAnzYkLnphltsttyERwR+AYbtkmKaUawjY4oT4pcpGxd0FtiXolMCndsVa8rIFwM8ejxy1ZqooxSCSLjDpi5v2DP+VO1oRedEG1hK4SNJIkt4ESWOeVjcfDUn6TdJ2j094/sqpnCGgFkIghNAwh0mSYp/XUZO0zHz3l6RS0tI4tUpmcGeWGRxq88xiu2bkpJPAnHaukbynAFYDXzqTPwQcAJ4Fhj1nzGs47Xa0lQcMdKh9nvduk/Rv8XNl9kgzySIaki6QtBbYak9otkCmCTwhaYOkm1os411JLwOvSjqdjYWqwWBhkhWUVJP43PetEEqQeTp5ZryFnrTvaNb31FQRKgBJWpPkaXHXyXc6k3jOap53NXC3pH1AEUKI56EEbpG0I9Fbl7Rf0jfWda2ke6ynkHRFJWRafM05muRp3Uh87oMsasZ2Z5YyvZAHEWDUetIccqIKQoV373ZJlybonJK0XtJZ7xCTZO6lpGskvZbs5L3AfEm/AwMhhIb1P+6IOCRpcwhhq6lgIIl07wPzJL3TwTM6cs/mJKKUwHsV9RzMOOkR989y+0Zy1o4D8xzpijzVcTZyOEmt2iJUZNzTBBZJWmcUBr3TO6182GQ32TVsPR/5uab1bHLUjHXTmeT945JOhRDKFHlzUhlCGDf3hKoFXs1KbpM03+5Qk/StpF1+yRkTYMtL0rh1jEk66YMuSTcnLixJszK3LSch4dBVxepdxSS2IeOePV5sR+WOYkUI4ZikAwkCdUmvJJnA4SSrWCBpxAgNRtcDBq1vmaQlSbSrxD3XJbxTuipdlEa/CiXH/dk5+skJZgHMBn70WNNnZHELXRcnBeSUolz+RXRTVgbs6uZLjg2a7YQ1kmHDRkZaWJdVwEeA54AbgBsdsg+0+CjT3qAkY64D32XcMNpNOZ2gtC1b9Pa4gcAs4GP3n23DZ3kG0dGgekJiUXkD+AW4pJtiKnHhuxK3iyF3afLRfwjYky0+XqmRe1pszmjbsJ0lmTVJb4UQTpgMqWJQTHFCCPsk7TaBxxIkhuQQQjgbQlguaYWkvQ4e8Rp0KrTac054bU0T+GCnirAO7Lb1X7Qiu6ooWe+tPh8AYxmCedI6Aqzw9XA29mLmcg9O6Xw7TGo6/shKAsCFwNJ29VebmqnuzZnr/O+0S5LO6zsX/8RlZXXRqbBMr0nmzK+01nPxPW06PmmlOnriD4FuEO9LX/rSl770vPwDdLk5gj4uPiwAAAAASUVORK5CYII=")}
+.icon[data-icon="more"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAACDUlEQVR42u2Vu4oVQRCG/+4zsqwXNJCVxchIMDAQAw0FQTDyARZT9SE2MTQU9AFMXXExEmTBJ3BhBRMvCIqxYuB65pz5DKzG3vHMTM9Bs/pgmEtV/11V010tOY7jOI7jOI7jOI7jjCf0GYEoaSIJSfMQAmMnAIJpBNNoltSIdjWSmtGxWDKD3/63xkCSZX8IiCGEBjgr6YakH5IehRC+AqGkOskPWJV0U9JxSS9CCLtJvzRo07km6bykd5K27dtwLMDE7reAKX/4AlwuqXKyA+eA95lGA2yW/ikgAivAYw6yAxwzeyhJ5moWwDRL7DtwGghdQslmE36ycUljZu8b5lv1xFLZ/aGNqe1KsTzNYx6q7I4lU2dVSUJ3zefQQCC3zf9npjED5sDrgaJEs58B9m1M0yryDLjQTqrrt69ZN2lPOJe0Xtg5181/ke1k2hudIr9thyWt2LiQaaTOeaI9Lna8b9mAOrXJTGTLfLo2dUpi2/yjfUPS1N6f2aauuhcLE0kfJe3Z3FPTqCVVkj5L2rVV1ahn/UfgKPCSv7k/uG4PLt3NBRp7wCmbJxZoXAK+tTRq4HpJLLnQEeAe8AF4A9zp6/89OhvAK+t2D4C1Up1M4yLwBHgLPAeuFCWz6NDqeh57sC6rkwfd0piMPolbYtWSJ3qVBzG2KFnXi4vichzHcRzHcRzHcRzH+Rf8AvQUlUGwjbVKAAAAAElFTkSuQmCC")}
+.icon[data-icon="right"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAACEElEQVR42u2Yv2pUQRTGf+feTYQQTKNiKQSCQSWlKHYBfZS8gIWQ2NikFB9BrQT/vIXWJhbprRQbjSni7t4vzblkuEySRXN3OXE+GGbvZdmd35zvzJwZKCoqKioqKir6b2Sz+FNJFVADjZmNQ8+gJMvAxYaRtCbphaQH/lx3QSPAVN4vS/qtY235+7lQUJIG3m84yIGkkX/eTL8Txm7eliR9c5ChN0l62kYqElTt/X1J+w4ySqDi2S+BuifpZwYqpP3afLp7AtRWRPvNJZFK7Tfq5lQk+6VQv3q3n6TKN70+26VkoWj3p3HonEom8Jakrw40zizpZ0INToqMmTWSVoEnwHUvZPv0cg0cAA1QAfJ3Q+CZpJGZbbdjm7ja9gQ0YAH4BNyedeCAsYOumdneaVC5CJlHZxG46T849FmbhgaZSW+AeWAF2POxNH+z+T3uFJLT0LDz/Mf7j5McN+y02svMJOkGcNkjZT1ZqkrG8xK44+8bj9gu8BD47hZq/qnkn+Iq9yqzbO9IunZu4/G9qK82SNqHzMb6WdKVECfbDtj7JF/SyFxNczoCjEl6l4HZTWxWRzjotTBvMzCpzULAtDVcbJt1LkreZGC+hLFZZ7N+5ACH3lqbnUtkZlGSL3g/7/0OsG5mPyTVoW5Sk4vG5370fh3KZmfALV2I6+BOPsW7Ap700r6oqKioqKioqH8dAcg0CzCTEftVAAAAAElFTkSuQmCC")}
+.icon[data-icon="back"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAACE0lEQVR42u2Zv0ocURTGv7OOmhRCGoVANAjpfQhNAsE3sEgeIBjIO1imSJ+4SZPCVuzSp0oK24ghlb3g353dX5ozeBlmFiXr6lnuB8OFvZdhfvc798w5s1JWVlZWVlbWyGSjviHQSe47MDPC7o7DTIaAwscVYAf4AMwDHcCiwUz7+AK44Eqf/fepiDBrwBkw8LEH/PQ5iwbzHDh3mNJhAF6FcagGc+kAfQcC2IwEU9TCjJoz79J1kZxpgnmbrouYzVKYzUgwRUsCKGthNh3xzAxymN3j90w/qQTe+/wDYGpc138VmsBqLcxK4BR4HaZ98F0YSFqTtCtpRhKSqmr6RNJ3SXO+biwB48/7zcy6gDW1JtbiDJIWJP2VNOsPfZ9ag3Uz2wMKMyvTicY3uZkBSFLpa5qc7Dv4ONWT9FDSiqS9azeoSZre8sOftgTUEsO49QN4BFhTFW9DoKps8knSG9+dwl05lrQh6dB3rLyNdr7pDJnZftWS3Ki9T3cA6PruXCbu7APz0TpRq5wCvjhIL4H6Ayz7/Iy327d6jRoqdaqqFH4DT0K12g7VGQJ1ACxFhGoKvwrqEHgaprG7JtQBsBg5/LYnMfy6iVNlQ/h1IkJ9bXHq8cjS7R1AbSdl0kXkL6dt4QfwK9SX05ZE8dEdOgJepsAK+A9EVfs9q+q8cO4MqdLjw6Rd78TAZGVlZWVl3UD/ANxYtY5powlpAAAAAElFTkSuQmCC")}
+.icon[data-icon="cup"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAAFWElEQVR42u2aXYgVZRjHf8/sOWdb20wNRJO0ZYkswQthuwi7ESsKDMEi3QulMAKpm6SL7iMi2bu6iC4KLTCoKOgD2qxAvEhQxC4iMtNMkCxdav04u2fm34XPxNuws2fm7Jn1BD4wvOfMmXnf9/n+P897jHkgSX2AAbGZiRs0P1I3l/ysz/g4ImmHpHrPMjPT56yZOdOPS4p1jT6T1JAU9RwzkhZIWt/Gb5D0lTNzxce1fr8SpqKSzEQ+DgHHgYOSPm+zOflV87FSKiulPo9SzwLDwGXgEeBRZ7SW855lxp5hKKWbgcTfF7CgV1yiU4bi4F1z5v7XDJUxnWQGf+o5hsrQTa7RxAVR60WG1OZ7SL8AfUADmAIueuhXLzFUC0xJOVKXb/xl4BvgPPC8mZ0CrCpM16n6L2aCwkRWU2aWSDIzOwFskDRoZpN+L+kl/GaSVkg65pl/f5F3QvRQJVk76JLzTuzaXWNmxwputIjfqBLt5QHOebKCqCoNjQD9bd6NPDjM1cHlc500s7OSGj5v4lpTx9Jxm9+r60O/SRouYf75GpLUZ2axa+Yw0PLfzT9XmQsjX6MBjHnUNGAfcMHM/nJTLK6toH7Z4NKavg4aSjLfm5LOSHqxqI9Z5kEBdwOHgEWBhr4ALlUQYQWsAe4J0PtPwDKg7j6c7nEc2G5m5yRFhaJhUMAdcgnFLrXBCqPabl/rqo9jGS1N+SVJP0ha6b4eFUIKHrJvCaKPAfdKOhpEtW6hlBgYyqCMSeBpYATYCNzl95vAauB1M3vMi8mkqB+9n+kD7PH79S73JRqSzgU+25T0cPBcXdJTkibdUpr+7Pa8/UQ5PvVBRmrNiiyuFUTQmmPEryXVXAOxmb0NvJTZzxY3uaQo2r418/22IGh0kxa586fzDgD9ZtZyc0yt5h3gQpDo7/f+RpxFNVFOXXPatZKq9AlgwMxaXYJFaaLcBCz1OgngFDAdrCEzi4GrKYPtLCaaqVw2s3Hg9yBoJBUl16lMmf6xmTWDdevO3CpvxMQu9OlSBZ5jqYFAa33AwgoYWpL5nq4RmZnMbMqRwavAoDNiwCdmNi2pnkUOUU4ESoBfAykuATZnzGUulGpkR2bO024hTUlLJW2S9C2wJShZJoB9wT7z85CZybmelvQhsC54Ka4irwb7ELBX0kqPsiuA24O1Y8d6r5jZEUk1Dx6FS/AsOljYzX60m3UjkzLqbuojGR9ruBZfM7M9qdCLLlTzcZekVpDMjnSjjA5OJdZ7smz5/H9IWixpdQC5UvpT0mhHxWeA55b5pOmilyRtmytiCNDIfRkM96nfX+drXpH0kWO7oY6F6dKLJC2UdGKGUmK0U6bSQzK/DgYlQiJptz8zIOlOSXd0WuTNJsXNAepuBQdXW9ucNrSb94UASUvSgZlqHWe81hXfDRZ/0hdtBVfIVMNBZLur3zU/7BpPr0lJy8OSYLbyYK5M1X3clqOp0Q7m/M5NLNXOzm727KwIU56XRoH3gi5PuoE3C6DxtDpd7riw5Slj3MwecmaSeTvyDzS1NWN+nVDs2vlb0qoip+lz6m3nTJ5I6jez/f77u8Fv0wVOIEJLqDvk2gWc8aTZyllX89IHd4x1PEi6Zei8pGeq6qSmpfC/xxuzHdUHQHLS4fyDXgyqgD+mXZ2TwAFgcYGC8bKZHS3FUAAl+oEvgQdKouayoLVsQn7DzJ4r2rqyIIrtBN7yo/paycqzLMJOSvS768BaM/u+CFNhK+iwS7tnjuidfgbOFu1p/MeHJG3k2p8qNB9/kihQJ00AY2b2Y+jnPX8m1M29Wc4f9XqJkp45k71BXaB/AI1KP8wCn2l9AAAAAElFTkSuQmCC")}
+.icon[data-icon="card"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAACjElEQVR42u2ZO4sUQRSFv9szu+wG7voAcVDBQEQDTQR/gIGygZqYGin+CFkVzPwBRoIgmJm7gYGCuBioICqmgmIgwk6iovM4Bt6Cdh7dNQrbtVIHmoKenqZOnXtP37oFGRkZGRkZzcGqfpRkdc80Mmmz4cx/ktRKVQVJhS92nEKSWmY2kLQH2A0oAaXCHGRmrwOxWrUkFT6uSvqsNLEmqVOe70SFSsrcAK767X6CUdcG3gGngY+eV/qDUInMCvAA6AEtoEiQ0E9gHlgDznkY9gPTUbUuASEuC+A50A3xmwCZE8CSz3EF2Gtm78fySVLbx/sepz98PJ6Ywz3zeQ38OlDOpeJfv1WpfUfbMRJLWvB8GjQ4+cLDbLnOLapeAHArUXWKSTkdo1AvETMImKtKg3bkC7YM2jWlBsBj4EtCtn0S2Fk7lwrbPpaYba+XbHs4atsxIbfDyabicnN/G3IBAzPrS5KZDZrcMpjZUJKIsOb/BpnQVrbtMfI14RswDHuTZAn99gPrzZDA1hSpGEKFmUnSQaDj1mkVe/43ZtZtilQMoQ1J54E7wLaI5z9IOgu8impiNGAKS8A1J/Pdt7/Trm/AfuCKq1OkqNBX4AlwFFiseXbex0cpm8ICsOoF6uEKZUNuPQTuem01SJKQmW0A12cpU5ycRVp97GejtjXdnrLSZXQ3pfccUVP6YvVHnFV1hBZHrPmUpH2larfpanvXyL1WHaGXwJlS/N9MsMIJC/4J6HqIj3VOQ3wuA0+BI95PGCbWUwiqtIALZnYvdH2rGvUdSW+VNi4z4djHKjZS24GLwCFXqEjgOCWMt83sxVRlppzcJY3RY5TaNq+TSvUUb7jZNWJGRkZGRkYMfgFBn5RMeZjMMgAAAABJRU5ErkJggg==")}
+.icon[data-icon="bag"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAAE5ElEQVR42u2ay4scVRTGf6e6OjrJOI6P8RlIBlQUJBISDdFkEHHhwtGtaCQ7RXDhUnCpLqL/g4oLZ2NAMBHFMBpBITIBIYjG1wjuNGAkcR7d0/258Fy5XLurqycz1RXIheZ2VVfVPed+3/3OuacarrR6N9vMh0vKfIx4HJlZ57KbKUmNgt/Mnb08EJLUMLOOpGngADDrP/0GHDWzrwKCZtatMyoWkJH0uqS/1Lt9IWn7ICRrQzNJRyLjV6PPiqSWn/9J0o5ordXOmdwRetMNbkla64PQqvc/S5qW1KiVU5Jy75+PDA7OnJT0hKQZSW9IWk6cOhNQkmR1cCZzZO6R9Luktn8k6a0e1z8qackdDk69Wpv1FKHzshu3LKkr6XhExdxpdZWfm/Vr237toqRttUApcF/S125coNq+2OHo+qb3pyLqdSUd3AiUsg2IN11J9wH3Ah2gASwC37mzaVYg7z+Ijg14eiNiYzaM8RF9cp/50E8DY0AIkp8AfwNbgEZyT8NR+ghYjWy4U9KYP7OZjlUpFSW9lyjXrpL3fenXd5x2k4MC96Bn5mWiv399GLgjoghOrw5wV4L4IUk/+nG3T8ol4LaEZi9IOhf9HloHeMfpbWamSwmWmaRXNPr2vqRrBgVgK+nYIrDTOW89FnojeVYnmeF+Lb1vrYd9uZ+/Gpg1s2OScjNbG4pyAVrPt7Y5dbaUnITmOpdj0X1dYDdwbL1rqOEzcwCYAlru0Cng44L1sZHtBuBFn8QMeFLSayXR75sBzLoChRzsSIXqeZOPGYL1/KDgW4RQmIVDyTZ6q8eRJtDeJF8C+lPJ8R5JdwNnh94ceiA1T2niWdpbxR7Gx29KOhFtRyRpfxFKxRL4r95fTE6fr6qAY2btZHx5BjJc6uOz33V4d/uDsrLBeINbM1I5A54qCjlZwewIGAcmXe0MmAd+CUnpZmuC928nqrbjUpLT6/xh4YEtM2ttdj2vB8Xj8cZcgTUUQt4f9u8BjcUqt1re/+nrKFB9FrjZy2TZsAi1k2RyLhlsMxUhJKKngR880Ae2rA1LObksTiSojY+i1gdsTTaDk6Ud8oDVAW6NKp65y+UfVSGUiNOvEWNy4JkoPStNuaXI+AZw1swWnAZVlW+DfXORdMe2laJcEISH/PewVRgfYUXm2sS2B31JdFKbsgInDzoyQRg+dPirrHAGROaBC57t4zuAvBdTiow7lxx/U8U7pT7S/b3TLNh7wcxWy1Ku6/q+P3Hg+hGW/8Z8kxl2w5NRIaY/5XzBh9rajJ/e4oHt84QGVUhcCB8rwIlI6SaAB3r5kBVAvRRdswJ8W7Fk/2ej1w/OJOMvlaFc0PXHgVsiQWh7kWKULUv6w70YkxUkpXmUYswBS5Ka666Jrb+FsPGuoxO2E1PDpD6pgrRH4Egvm2IBaJWpKXQ9UD2bOBwWZ0NS1S95wyuWRvQyoAPskrTHzE73rS9Er0YWkprzdqjFm8KjSQ39f/WFPK1hS5rw7DauYe+TtLOiWly/GmGnR5Z9e99ScPTfghngZARvHduaT+6nZvZYXBrOC4SiE+l+t0Z/5QkJcw58VoRQKCbeCBwH9lLvtgA84vs0BRW2PgX6CeA54P5oP1QLXfDPMvCSmZ0fWEGtxX8FhtueD34/5BdmFW8Vhs4gahDsr7Sh2z8I0HaHdsdEOwAAAABJRU5ErkJggg==")}
+.icon[data-icon="repeat"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAAFBklEQVR42u2ZW6hUZRTH/2su3qKLKEWRSWR30QiiCEokDIwIuhEVFfYkQRcoSIgeyl7qQfKlKIrAzotJvYRdsKJIiAw5YkoPGkJSWWTlAfV4zsz+9dD6YvGxZ8Y5s4+pzIKPvWf23uv71reu//VJQxrSkIZ0OpNNF2Og3oF/28w46XcGqAGNfgT2YX3O0wjfW6UacoY1SZhZEf6TpJWS5pR8tkXSWNSSL7Kn5gCbNu0Ctez3DcALwB5gH53pF+BH4A3g7sjHzbTb5gl4ANgLvAPMc8uwKvxDwBxgNfABUGQLnwCOZmO8RMBvgJeAC4PpWok5G7DA+SZ6MZrhQJoBrgO2BuZtX/QkvantwrXDf38A95RZQNjAR/3dIz7PllygRp/+YmZWAPdK2ug+2JJUSJohaZa/fkjSLknbk4/5uEDSCklnS5rp7xY+5knaBLwi6TkzawE1982ksdudT01SXdIXgzi/XO3vhV2O6t8PvOs2PrcLr3OA5cBaYMxNNY2k3V3AwmBudaAJfOTPj/n1+l6+VyqMM50BvO+MWkGYFvAUcFbJt02g4ddmZkYG/OCCRNNLQu0FLg5hemFmsn8DS9L61Ge+qAGvh91JC9gJLM1zkU9infKI81xewi8GFIDt4btFmfDbyqLt8SbMWcDHYbI28BpwbtCE9ZuEgc1BiFYWKZOm1vk3a/13ipSf962dzH9mAyPObGunfDSFzboPGC0RhKCNq4E1IcIBPDxwyHYG1wDzkylWlKQNuN/9IgkSx9fAjmCiBfDgQAL5pPVpKmLT/QJgXdBQUZK/AH5NQaiKKmHwUqPHZgErgN0dtNV2geqVCDTNFbsBzRCmx9ynJvya/GeDv9vQqUDALL9uKCmbRoFlKeHm3zZ6Rbf/cMaJBWUtn3+njxFJf3m5s8nM/vSyqH1awOxu0dW6fDTTi038vaNmNnGifcpv61OG8MEp13heOODXVZUksmmmbos7w8v8OZKaXuKf9NQt0x9zc2v5dWnoIZx6Dgdc4vE/YZV9eQV+qgk0P5TxKUN/BazMBLOTXaAEqB7PUGSkVxOi7BsxnujyCpjh1+czsJUwS8vvx4DHQk3VqMIMM1Rbq6KWqjlg+zIIkVPU2nfAbVWYYTD3RQGH1apIZAJ+L6l2yUr7VsAobwKLB5g75b9l3g7bBlw1kFBhh5Z6Mi0yTFJ06LMVAU2+3W9HM/jteRl6PQw8PWUsFhg/lOH3jY7hc3Mbd2yS/k9afLlbVRFMuxFM6xZvNsau0hFgST+4J1dlqpEW+n2qDnZLWi3psFcXrfD8Z0mfOq+Wvz/Xd7TmC6+F/lrDzDCzwsxakhrAekmbvdk46Xybkp4xs51eWTOIyY2GCFeEOu5G4FBJ9DsQujZbkj/0mOtS4ElvhVHC84lK+tbe3dmR+cb5wTSuBT4MzyczvP+99wVWAZcBVwJXAJc7tF7vTY/xTJDUDd0D3FmFMCmf3BR8ogB+SwKFSFTzqNbOIl6b/mg8SwufARdV1Z6qB7NKEQZgJAsYtWCad3h4nSg5RpkIiTiNSX92LBPsJ+DZPDhVVXI0Q0dzDLi5LGxmR4OLgbe8YX+8dBD4BLgVOLOqkqcbYr1L0qiZ7et0FAjUI64HZuvfo8i6pEccTyXEm64jkg5K+tbM9nfi9b+dgqdzIz87ak/xjLaoqgljPZJskQ6D+1hgPctpnebti/eQhjSkIQ1Jkv4Bmr2LcCespysAAAAASUVORK5CYII=")}
+.icon[data-icon="heart"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAAEmUlEQVR42u2aTYgcRRTHX03PLkHxM6zBmN0QVBBjNiCEyKonT54CKojgSZDgQUGDJJDkKCQmkLuHqFHIJRBQQyDgYVXiQfzEiyauiIpsNqKJIdmdr58H30teyu7tnp7pmQ1MQdM93VXV9X/v/179q3pERmVURmUoBQhArYJ+a0Ao2z70YQCJXYYQOmWNIyI1EZEQQtuAle2vawvq+TZgbQwOqBe1sNZPontrgVsiY1VGscT9ngUawFHgOWAqhTq1jH5CSt0twFvAEvAL8KADXavEK3q9Efic/0qHa+Uv4CTwLDCRQknxQHSgTwAHgW9cP9bnArAzqh/6EaB1vR4DdgOX9IUNd17i+jIPHAe2aNu6JRE9jgJzUZsGsMj/y6fAfWnG7QXYZuBLZ0GzYjyoZjSoC8AjEahj7nkrxRi/u3tmtMvAdmCsVGxZvCiQV/XFNmCAK8CLwE3AY8Ah4OtooFb3H2Cr9nvc9dOMgH8APA1MKK0/c3Xben0K2BzTtwiYoFnsivOKDWAWuD+l3RjwMHBE67WdIf4ATjiwdv974HlgMqW/VcBrzlv2/iVgRqmbFAFkMbNNgSw6K73i6zlPxql3d4p1DaQN7DvgrjiFxxM28ADwo47FDDxbOJ4coCOOXgAHlkujLuiN53tcHDSj5PEtsNp5NmT0Z2PZoIZt63ERWJcLyjrW2DjnKNJwbq4XMIqB2puSta56Jo8yBkrPpyMDb/egM72jlbZFGeiso0NRFVB39PsZ+AJ4D1jTTaYyDwI7XAgAfFzEQ4me33fW6Ojkd5VOJWRSSGNCl33c6xJUG/gbWJ8pkl12mwB+cw1xaTfpUWWUUtLKjnHgE5fpAF72bBBTuHYdQkBEpkXkHhFp6fM5EflBB9a1+vWKOYTQ0XeU6CY0ROSUYdRjKq7oAdmLzovIJffsbhG5WZ/3vNzoRRyLyIZo6dMqytfTkWtf8tlrCAvJANwB/BnNbzNxKMTBZBw/pr+NLk/p/c4QnJMoTR8XkTvVK4mInBGRr3Qh2M4CZBz/UEQui8i4Um1G46pTxbI7L3406J/RsTSVbh+FEBZzwyCFdoua8V7Q++MDpFvNTfYLkaJ/tFDmdRPZ6y6O2iokpypfGqfPi/ucQu/oijYUmtPMKsCkSn+vmueA9XHurygRmNI44IStJaldubInQ7a84bzUcjKoMk9lgPHrp3ng9q630ZycfztSzQBnbA3Tb1COZvvde82Y54DpUnuCXohmgPrJ0S/ps2feTAEzD2zsaV/Bb10B7zj3txyonum3DM28Zzb1JXYjUFn0W9eDeM3zzAIw3ddE5DmbAapUoojA7M+g2UOVZNVl6Ncsk9IHSrMeQJ0tkv2GQrOC9DvcLf0K0mzTQMDkJIpmnqKIwBxMaVddzHQJ6t0MT01Gk2VMMw/m/MBoVhDU4RxFMR7RrDlUmpWYp1opimJl0awE/Vpup/RQyt72wtBpVsJT8d72dUJzRYIpCKqVITRXJpgCk+/SDeOZgp4C+NV9sLoxwGQoiid12Xxr376TDnnHU/r60bfKf5J0sawOItIuubc9KqMyKgMq/wJPza9GGUZd8wAAAABJRU5ErkJggg==")}
+.icon[data-icon="time"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAAF+UlEQVR42u2aW6hUVRjH/2vPjJfUULMOGWRmCkZXoQtBQfTQFczyViaIDxVpUCRB9KBRUHQhkHqIsCyoB5NQREp6KE6IkR5Jy8peBAkhDMsijuecmfn14LfiY7nPnH1m9hwJXDDMvq61/t9tfd9/belcO9fGtIVuDwCcMUYIgf8NICCTlFnf9bzJA1W735BEmQBDiVrITPqN5F4tfTyEUM8B2AwhNM86IKDiQQAXS7pf0kWSbpU0XxJurLqkjyWdkrRN0qEIEKgY4OaYO5+Z1n8SBlYCnwD9FG9NoA94HZid1/dYgalGUwMeAQ66STaAoYJg/HN/Am8Cc5yQQtdNDqiGEOrA5ZK2Srrebg1KGuce/V3SbkmHJVXN7DBfWyppmqRJ9mwz+qCkvyW9GEJ4LQqta1HRaeYx4KhJ9pST8o/AG8CdwKQW/YwHZgGPA7udmfq+PgCmO98qHUzF/te5QaPJ/AE8lNo+UAEuAF4CPgduyjMjYD6ww5nigB3vBaYOt56VoZkIZgAYtONtwCUJiIp75wUngF+BGXY/Mz/J3HurgL/s2ai1fSaUSimg3MRW2wCD5vgAK9LncjT6NVB3E1yQEyX98aUW+TyovfG5jkDFDoC5wDEzsQEzi+VOsqGFie5y5tkErs4LzTZOFN5UMzfvV8927E8O0A9OOwAPD5MF5AH6IvG3a1qtNe696cBPCai72gblpLU86XT7SGA6AeT7Bu51VtGwiJiNGpBppQLUgO/NVBrASaDHOs26BSgB9a4LRF5L1Xa0s9J11gCWFu2sBEBRqBPN9GIg2mPrWK7vZiOAWmqre03SEUlbbeWud71QO50dhBBCv6RNNte6pJslXWYJ8ciAgMwmPE3SHZaWBEk7LQsey8QxZt07LbUKdu0Bu14poqF4bYmkCdbBKUmfjnk5HULTTPNnSfsNQCZpiflYPTW7VoBmmERqJp09idTGqkV/7XXXZoYQhvKS1iyn8qybQ9/mbn15+jaVMjJfV4IXaQ0bs9f8uSlpMnBLHoYsT812/Tp3+UAIYahN/yFngvUQQqNgzRPf73MWMskq4TNKoFYT7HfHEzs0mViCI2kbsAYYb8AomHiel5wPqIW/jHSvE785GRkgO79C0luSDgJPAFNCCA0DVi0Q8VoWp1nBapYOQu6jko5LGm/nQwZunqS3JfUBTxqw+ihMd9SAhtxxbbRpewweIYTjkm6X9KFbpKvWf0PSXEkbTWNrLd0KOeONS8DVi0agmEO97Aqzo+56aJc5Ba4FNiel9mBClqxJUqc47vPumWPA5Lz5tNLQoAuTUyXNbIdYMd/ILOQfCCGsknSjpPfNsaPG+k1raxOTxRbXeS2CVqGkckFSA631RVgH9VXFnV9pGqs76T+XFo7A+UZzNe23KZbwRUuHDJhgfFvTBuotiwTMAXYVsB5YaD4UC8uqHS820FG4d4+qhHDlwysu9T8Z2c2ymM2RijVnLVsciXnCNBYK+7OT0GxjYaLTfuZYndJoJRuvlphZBPOgjR+1s74t03da2piU4KtHXTG2sZth5tZjEbZpgI4DF0a3aJcgmWlgImfdD/R0jdE83e84+9+c0FkbOhKmIwGfMSlFYN86RrNasmZqjtQ8Y8yOzd0N8FEirT7HPdc69akk6q1LuLy67Tt1HpASe96XgDoALEr2iQqzm67vquPi3nNgGgkPWCl143cYRhPgHWBiGlQch53+qunkgGXA4YSywjO03dp9mA584waOIf0X4ClbJItqaIptmG1xAKL2/3Fgql3Z8DJGqGkDPC3p1ZzNrkFJ30n6ysrmQ5Yz4rLtFZJmSbrPuAtZ9hwnvl/S4hDCkXQPt6vfHQD3AL1OuvUkL8OlTk13TJJt+yx6gws2XVvrcllNd77QgA0Ns4/qf/UcUMcsA+jpdOO4jFDbjMUcME/SMkmLJPW4kiNtv1mpsF3SLkm7Qwgn8vo8Wx9eVIb54OIGSXMc+xq5hR2SBoxJUhlASv80xnwrSKr4iRZcTJtl7XSHLgeObJgxGt3+iOlcO9fGqP0LNhgLfYA6HHsAAAAASUVORK5CYII=")}
+.icon[data-icon="play"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAAEIElEQVR42u2aXYhVZRSGnzVnz4xCMkElJV0UVFQQ0oUYQRdFP1QYFIXQRYhFRKCBEBn+gNCdF1lRXpiFEFQUBUJ/CBII9kMFEZV1YQxBQWDRlc7MOefpwrXh43BMxzkzZ4/Mgs3+9j5/3/u9a71rrW8fWLIlW7KhmTpyoQAJNXLcqseLFkwxXlWMW4uWGfVS9ZA6pe5Tl+fro4uKLbXK8zZP20yeP1fXLDq21NE8v6a21ek8zOvn1IlaMBrPVgFoTw9DM8X4d/WeYbF1vrLbu/JVHlPAlcCnGWNXR0Qn467VZEC1dfK8C3gfGM/raeBO4Bt1c0SYwKpG5a7C5V5K9zqZ53vz/hZ1soip2r5Q1/WKS5MBra9XXl2hHigAlaLxqnpdkZBHmgro4by/rHjvavXbfL1TiMa/6sZSNAaphoNeoXYKQBUR3wO3ANuBk4VorAD2q++qayKiExEOJXedA0NVv8JVvVbdX8TUqWK8Xb14KLlrNoCKUqlVXD+kHs3PTBVuOKk+uuCiMVtAJVuFaFTqCwVDU8X4A3Vlv8UYVgz1z8IR3Yjo5gQ7EbEduB34CBir4w94EPhR3dWTu6JRDJ2pyM3xJvW3PrnrqPrAvLrhoAAVct3K8UTWh+2e7zUL4ZXz0iUPElC/4lW9TT2W39kt1PAndYM63ttkDiWGzhJfdfE6EhFHgNXAk5mzxoEucAPwJnBQXQ3EmUA1olBMAegmqKmI2AfcDOzJpNwFZoC7ga+Ay87kfo3atUlQlRoRcQzYC/xTzNM8aKzL9eSqiIg2MKG+A/yS/VUHGM22ZCfwFzASEd3GAcr4Ga0npz4L/ACsz9wE0AKOAvdHxO7TZEancSrXo3Br1c8Kua7bjhPq4+fa0lfD3HFNhVsFPAVsBiZSBJani30CPBERf6SqnZWZagiblCP1pLKLfRm4KpWsm2AmgY0RcbhmJT9jI2q5mpWiPrtGPQIcTDCnci4ngS3ATRFxuG7+ZhMv1QK5VySQMeCxZGV5qtYYsAz4GNgREd/1sDIrq+Z7pzVlGPUO4BXgxnSdboL5GXgROBAR0yk87fNVsWqegLSSlbZ6fbbhjySAuqSZAt4CtkbEiaL8mZnLbw8aUPSwsgl4Hrii2MMbz/JlQ1YDJZPOdQLVIFmpV1e9FdgKrCs2HseAv4G92eDVTHbrBRiEVYMrw6KjXg48DezI+7V7jQHvAc9ExJ/nmlOGCWhavQt4G7gkK+Pavb4EdkbEoUG713yUPnV5crwoWcpuc5u6orGPV/oAmulTe6l+qK4dxiOV83W5Oo+Q6jWStdevwO6IeL0n6DtNB7QsQZilfRt4I4P+VAJxIYHMqQnLjfjjGS9fq/cVvU0Fi/CxvnqRuqq4XlxA/u8fJE166h1zZCoyVmTJlmzJLgj7DytLBGDX3VnaAAAAAElFTkSuQmCC")}
+.icon[data-icon="camera"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAAEwklEQVR42u2aTWhcVRTHf2femya0iF22SHWhpQWFgLMpKhSKjRtdWAh2VWhVyLpLEaG4cWFXhRYU24VIAi0tglQ04MKNddFNuixSaFWsC6VWkkwy8/4ucq5eH/NmXmZeMo+QA5c7vHfPuefc83nPG9iBHdiBUcCqIiTJRqAnM9O2Olk/kPFrKGLEgH2ANkBXgJnZr4HW2DUlKfH5sqRVScs+lxnLktqSrkqakJRWpamhhZFkkg5LWpOUaR2ykkOSuj5fcJrNsdm8C5RI+sGZ6mjjkEUae9Vpp1vuQ5ISM+tKOgucBzpACvwG/O601WdfAQ3ghQh3ETgKPAayyvxJUsPtuVkwJnzNs25qYfwtaf8G97rsmlry+SN/Ptln/2bw3UrDp6QfI5ORpHeCybhJ9hvBXPdJuuf4K07vpWF5tfwCM5Okp4FZYHePdcFc9gMzkbksmNm0n1wpc5GUmllH0gwwB2RAE7gLfO0mmeXQMn/+pZl9J6lhZlmRkzck7ZV0t6RDd107jyU9E05+gybX9HnOaa6W3HtF0qHAd798cjRCWPM8sVwwQlQ7PWx0isxvt6SHTq9ov8BT8LdPC/eNBHrZ7bhMCG5LOjtqQgwnLGla0s8l9g0570ZeoLQgpJrbagLc8rCcAN24ZAHumdntUUsWM8ucxreSngemcyE/+NJh4MNo/7UyJcwr0elL0heDHHtAJZHmRjJIU33eT+V4u1pGQ3mYcITUI9r/Io6ZdQoYk5l1+1018tEpaMqtIYZgHXsHMZuWvKt0JNGL+aIKwn+3gBPAAX/9ALhuZrfXX/+3NhJK+YPTuj12JXWrEGhDzu0bHwA+A473WPaepAXgbTN7UJhHhoRGlZW3m8wscMeFWcslxsyfHQfuSJp1nKRWAkWF6kHgEvCkm03ThVj0ESqBjq+5JOmg4ya1EMidOPOMP+8hNYTTz4GWmU2Z2RTQ8mf4GgHzjptVcbmrQkOJO/Ix4EWg7Vq4aGanzGwxFKRmtmhmp4CLvqbtOMecRlIHgUICfMvnJvAXcD7kHjOTF72pp4DzvqaZw1WdBGpFOWPBzO57GO5EIbnj831gIdJIq04CBViNfq+UWL9SgFsbgR5Fp9yStAew2NFDheDvWpFGHtVJoEAj1HxtLyJPmtka8O9VHkj92Ulf087hjsxPFZVCSJw3/aT3eN11TtIfZnYjF+bfBM75mtRxbuZojU+gkOnN7KFXCXPuE08B1yXdAr7x5a8BRyK/2QXMOm5SVMxutYbwpJiY2bz3B05EZc6RSAiiPLXLC9X50IeoTVDwpJj5tWEGOONRbKLXdcTfnQFmHKeyHlxl1bYzFJi6Iul74DTwupsfwC/AV8AVM/tpMzq6KZvzWaThDL8v6QNgMuSecFXYSLtrrAI5g103pcTD9FKubdWtIgBsiUBx9OtVQbuAmwZlBLLQU5BUhUkOVdEX9BqGEqjtRWWH8UHHD+PPUQQKpnJI0ru5vtxWQ+jLPZfjTWUFyqIc1QI+gdp9vc88OQ8UqOEjNDg0Rs30EiRYyqS3xfo2zRuSnpB0TfWHa9GHN+v7fch/v+H3fVV8b6ridrwEfOzXets2f9oY+AUvX77USDO9NNXddn+n2YEdqAH8A/Fq7N6+hEWKAAAAAElFTkSuQmCC")}
+.icon[data-icon="keyboard"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAAD0ElEQVR42u2ZP6gUVxTGf+fOvsAW+QORJBqRQCCSIlYiKWIlKAqSXkljgkVamwQShHSpQioLsbOKkEIkFmkCUQTRWEhIJSTBvCI22oRn3u58KXIuHOfN7M48d90R5sByl7nn/jn3fPc7Z87AIIMMMsggg6xObFanJJuns5JNm5WdB0kq+uoFSckPu52HJBVmNpX0BvAaoB54Ku9BZnY3GzbXW5KSt19I+lv9lKuSdsb91nooeOYr4Et/POkh6kbAb8AR4L7fKz1hUDDmKPADsAkUQOqhQf8CLwBXgQ8dhpNsadVbnwAZlwm4BTzM+O2BMQeAl3yPR4E3zez3fJ9GNQNKNyRD7bSZ3ekRw90A3g973YLFefKiU3jhrt30iddqJswsNJ2hk8IcRYPnU806ydvRLJZuY1Dpdwtv9/slvFUNwmYmSSbpIHDPzNbz86AzlbQLeBu4lsdkHZct67hSKUltXTny9pJT42NvP8ibkXQqUOepGOQkFZLGkr7z/j8k7fW+FPT2ep9cd+xjLYSMunXy/m7686mkUtJbdfQ91yDvu+sTTSXl4FaEjezxMf94eybDxqGDpDMVnT3hYIoZ66y1MSh1uIwGfONjkv/PEVy+mQfAJWAM/Alc8XFTh5EBV7xv7LoPfKzCXWpapxN7zINcPr39Gd81BmdoHvR7Qsy5gs4u17GqTtB9Yp2AgpkeGnVNWMMlLTKbxUj9/1/7uS7XcgJIZrYOrPsmVCGEmevMk9QxbZ/W/W9K7esSx3n9bddZhEGStEPS9/7bUYFRhuQhST9KOhuZq8KIZ13nUGVsnmvLOp2z/ZYsdznQ6eXIcr7R1yVtBJ2Tee4w/8nQv+FjrMJydessluWeO2nBcmmVkAs6iwmsq34lXxZtW4BpOYNo8gVuYqgiBMuyoTRgIZdUlze/LrStEPFTA6W2odlJC0YtulJ2Z4NqDFtbUplq07Ny6+Kd7UIOz8O+BY4tuCKU88L7wOdm9lNXT3X1UGFmE0mf+qv6smQ3cEHSe8BGUw3uqVOfp4Vq18PbjufbbKwIr+Cl35tzwD4vUpSLhhzwF/AZ8BhYcxJJbUrTTUWSKI8cwxHHj4ATzygETSJ7SprUHMBMg8aVUz8saXcoUuQ4kbw+tiy4FZVDzOu/WnlWzDPoF+B4mOzrHmZq+cDXgYf5vapaOc34fBm4Drzr1dOyJwXGqlcK4CMzu9hI7SFf2inpV/VbTtflmHXv8snrX68AHwPvuIdSDz6n5Pa8md1uHXS7BLJVZ9+tP0m6UX39ildu67PkIIMMMsgggyxZ/gOct7aYKqLxWQAAAABJRU5ErkJggg==")}
+.icon[data-icon="speaker"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAAFm0lEQVR42u2ZS6iVVRTH/+ucc733ZmVWVqhQA0ksETUki6yBRRg4KTWx56AGNSgqGpRUChE06GFF6KCCGkQPQVB7UPQY9cZoEtHNR5mWCSYmeu895/yarG3Lfb/zMq/X4izYfK/97f2tvdb/v9dan9SVrnSlK13pykgBDDA/L/3XlSlFxeKxzYUon0zKVPx4FvAJsA24ph1LRaVPCqumlQUuBr7mH/kdOCO6YSNlgF7gpjjeWOElKbMcGHZFqsCgny+LFizCm7f13v+hRv1PhDIlP7/ZP6buyhCUW1L0gel9oA941/se8uMDrZQqHW8XMzMkGbBB0muSat6s0+HCednHeBS4SFJt1DEVXKwP2BhcrMbR0tRCBVb+zvsf9uPHQBmotMuUx6LMOD9eBQwEZYb8/AvgKz8fzBVyBSoZvSeF5gN/+MKkd+8fNTwFy1wJ/BWskDDzrTPV4xkeGmGoVED5t4XFqAM7gYlFLFlqBe4GzdzsZTOrAU9IekfSeEnDPm5Z0kZJC81sUNKZjXDsCj8LzDKzelCy5uevSxqQNE7SkKQpkq51vJbbXvU2LbQ24KMazh9MY/kCrCmykPd5yu/9AkzPXC5Z6dbMZTenBVY7uzMwCZhc0KYAU4F5wBs++FBQ5mBQpifgK1doud9f5i6a7u8EZgQPSfvROcGl01xzcgOM8F83+SpJ90nqdbotYpOe5Bb+vCxph7vCD0DFzIaBnha0vE/SoLtrcqeXJC2QZGZWdSvtlfSRpMWSqj7fNElbGgaQvhKzGCn1glYLIAXYCkzLgZ4UauFylwEHfMxE61cHl03Es9TnSxS+Pp8v+p85yCb6dTU+K2glBymSXpA028wGnCiqHWCw38w+k/Syj1nzMVcBfWF+SdqVeUwlx3sRj1ezXXq/u5KF+3Wf/BtJa83sy+CytQ6ZP+36T0q6XdKpPtccSWUzO5y8R9JWSdslne/fcp2kqWa2I8GlSKG0AnW/ft/MbmyHSMysfgxbWV1Sycx2Aa9IutcxVZG0SNLbvnh1M9sN7JZ0gb9XyfHdzk6bVqeSueERVzhGRY4ax+f4ORDNKW6JI/N4n54G8V7bCiUGKxcN4JP/azEzgN4MM4MFfWg2TjsKDTrIq81S7ONgJXmU0er7yNyVdhVKqzQduDOE8FGGJL2awpVO2K2AGEzSCr/ulXRQ0oboBU4e5SytqLQKMq/w/aBKe/IhsKBRyNRqH0rU7JltijrqwG9Af5b9zvd9ajgEvhMCCxYGp6XEKu4CQ5IOFbTD/nyhpE3Aag9UKx0mX4Pef6W7D+4dz/sc5UAIySLJvQfMbL+zJLlCdR94i6T1ziY9vnn2F7Q+f16VdLpnk2vMrOouWGqDbOTvviVpprtWj4dD67xPLWz61wccIen7PH2oZAwiMzsgaQmwWNJcf7GUfQiSJku6xRVL2LkHmCTpETP7qUkcF+e+wz90yOcxSavNbK+HNDVf7NM8jlPot7kd5uskuZsJ/BqSuuGQBqS4rr8Bhpb6/QnA5wGTKzNMp/Rjrj+vOcZ2AOc1K4WNKEN5+F/UKgHsM1yBPO3eDiwKH/Vck+B0HrAHeKwguE350JuuSHr/4eOehodVnBASvaGMIVM97ekGLJcW5uyCFDwWKtO4wx7lzx6VMnH2AWuzOlxS7C5gXVa9iUWSUkHp11KC6NkpBWnD6FRSYyoMrPCsNeGq3k4ZK8dBsM6LWYFkD3BhzJNORG1uQaZUrcO6XCrGLHOrDIdawt0ntCQcMHEp8F5W2IhWu6FFKXg8sC/D3QdxjrH469ADbMqqqEm5FS0sZMDlwJ/efwtwbqLxsfyVUgGeybB0CLgklnwbkY2776dFLDhWv1UiWWwDfuzgh1ep2fVYKlUpouVOtoUxcbMO9qtSp4uirnSlK13pyv9R/gaG93nZWrQ7zQAAAABJRU5ErkJggg==")}
+.icon[data-icon="expand"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAADW0lEQVR42u2aO2sUURTH/3dmN+RBQMQgRMF8BbGw0NhopZXBRrBJYWcvFqLYRnsV/AR+goABSWGTRhEbwU4CNhJF83JnfhZ7ro7rzuPuIxNlDgyXmd059/zved5zR2qooYaGIVf2ByAK5Ilzjsp/BldFjl8CO5cOjNYmG9t7QDxq3lU0NF91ru4Cuk0/cZGm/O/AnKR2gIY2B1nhGGgDD4F9YMfGomsP2AXWgVOAyzNX/xy4B3yx9/ZK+HsZVoK0m5nsBH9TWnBhEwI8Mx6tPDMDzth/kxK+aR85FvNARSUmtGtjmjHRvEsZ0/lYvGY4SVuStk0GV4E3kvZNlst58rdKFBZnGO5Kem/35CyAJK1JemSaTvpFKfOfD8B1SXckTeX4s5/rqKSTGRA7If7jTW7eTMir/PUo80VIBAWWTYZtG+/b83aohv5YrUzOKMozkaS0LBdZhIsz5tyPWpI6IVGwFZSFu0KoRNgkgF+iMmfrzlk5UUf6z6gB1AA6ZICyzpjWKGdacl8JUCRpwsJmYsmvLpqyxe0YmKkQQD4/fJa0YTkglrRag5l6Tbw0QLM2/2qQ1fgsDiwAT4C7wBEgGnSPNGxFAVwEngNXh9mrHQoKEd5VqOu8iSUhW+sxgPKFMmUVRkMNNTReZ4wG6M2NLTAMFa6zL//Tcb8noZ0GFuoC1bOo5/22O0gWr1rgge3ht4AlexYfJBi7pq3fB/AWOF7U9+vnM85e2ss0STYOWku+rwfcMBm+2Xg7r0kS5fUOrN8QZbYRkzV6wIwVopGNM4NsH3objHWWG0lG1qhIliig1qszyrmqNWjTU2gAHTCFtoJbNhbti9Kqx4aWAoryWsumiscBqOOc64zU07vpoYhnx4B/HQegOeBmyXGKk/TKOfeu7EjSBJ2UdK2gixNbiF7scREGBZRY1wd1z2eeVgC+D1yRtAbE/bbLVrK0rXtzIdDnU3Xba8GAXKY6+GH3ZSbXsVbTLefci35lkgcJnDUw3ysEpygDpq3fJ4SEFKcTdmg8CC3lnYH6ohKYBd4MwHulqEiucqx/TtIlW42opCno1G0KrtsRf1pypH9M0rKk6RJ5PO9PzrnHVfxzpB9eqMaPOlzFflhIAk6r9s0yecgFfHbTUUMNNTQ2+gnIDISW1/uf2QAAAABJRU5ErkJggg==")}
+.icon[data-icon="pen"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAADqklEQVR42u2ZzWsVZxTGn5M7EdESCgpW965MKgVXbUHwo4goZFEwH+3CRXdRW2j3pbsmrly7duvC4h/Rle4ERS0lUhM/aKltcnPv/XVzBk9fZm4mgczMDXkhzGTm5fI+c37nec+ckfbG3tgbu2IAY4DtGjHhvDPKQiyPCnAMGB9ZUS4m8/NFoAs8BL70a9koiwEY8H7M+L3xURPzswvoAn1gw48Ac60XlYi56QuPIvDzfhKpbFQw2wB6fr4KrPl5L1xvJ34FmEUxL4HjwHSIUq+V+CWRWSrA7CUwGebPlYiabVzUJmL6wFPgkzyCYe5Mgl4eySvpRly3oE6BmxEW+J3f31+A5kyJUcx5mdRp2gC6vtf0/Jjb9HyKUqgYvnKjiIIGwEe1RapCzsSnPihzsjxqwI/hNwbAO+BYLYKGRCZHbBn4PjzpwqQPEboAvPa5uaAnwMSOV+dDKoBozR/7/fkkN/4nyuecD/tSP+adG0inCczyRawAUwlKsyX2fBn4FPg3RHHD7y3sOGoVMFsNkcmSpJ8pqAy6wD/hei7m+o7vQxUxmyqqx4Ko2cQoKMDsRt1ibpaUM5PDissgahr4MzhfP0Tm2o4XqBUKzVcpZpsI+hx4EwyiPjEVC82pLYj5IgiImNWeM0vbwSwRcy5xs1aJWd0iZvk+k1pzbZh1hrjZyjbEdNuA2WKJNZ+oICZLMEv3mRttwGxliwZwvkTMQi0vbwGzShVABTdbb6QCqJAzVd0sKzGA+iqA8DpswA9J32wrmGUl1lw7ZuZ/H/i7SD/B7OTIYJagdikspA/8tQ0DaA6zsKB9fvzJF5OX8kubLSSIOVuC2bXaO6FAx19vb/sickHf+PWsAmZrbRFj4WvaSkDuHXC67NtNgtl6wUvb9UaahEHQIeCP0JV5G3LLEgNpvtCsYLVf+2LyJsUD4IDjmHlnZqygodE8ZiWCrib5s1gy/6C3mpopNAtG+uQGfrzqxzxfngEHJR2RdELSZ5KOSroo6ZAkk9QLv/mtmd0Cxs1sQ01/jQZ+TXrQd4HHyWdDQrG6Hv5faMWnjyDmZNKwSNu36yG34ngUmu+NiYnI5e51WNKEpK7fHwT0xiTt8/MXjtkdSWuSbpvZMpA1iZkllm2eE/clnQrzXkt6Kum5pHuS/pb0iyTMrBejbGaDJkmzdB8yM4AJSWckfSjpiaTfzOz3Ic5oknpmhhoeVrS5Fi0s7DtjksgdsQ0ihgoK+MWGOE2jtDd2y/gPrQLc7bC6ZW0AAAAASUVORK5CYII=")}
+.icon[data-icon="plus"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAAB1UlEQVR42u2Zz2rUUBTGf19SBKuW0o3SVaEIikLBla9QcNkn6DN00Vdx1V3foNAXKBXcufUphK7MJJ+bMzQOM62TTMZJOd8mlwyZm9+55+b8uZBKpTZetmVbTwamNS6fBIztwvbrscMU4WofbH+3fWf7bPrbGIHKuF76XhPbhwE6CNQ6LLUPNEAFlMArSR5qsnUA/Y55BBioh5xsHUCaGWvsQGtVAiVQAiVQAiVQAq1QW4+VAD1SldI2c54vIxMvulaxkupOQJKaHsaqwyjVzP1f8UL10InjXysjqbH9HjgH3nRILKfZ9SdgL8YCvgF3XUqseP5S0oVtzStDtKBsFrAN3AIfN3CrfJF0ZXtL0uQxl1OszkvgXVim6vEBKWcMN+kBUgHPgSPg6p89plU+n0UvYJN0a3t3UWtMD3VsJNn2AbDT8uFlQkIDfAU+x0egBE6An609ttQekvSj/X5Ld25W0Cy5DstWcX373+JQ7KU+e6eeM8eL+M/pCi4bg5rOQH1iUbhE44iuLTVxv2+cy1wugRIogRIogRIogTYQyAvGowV6FiCTKBmKsR4aT4vE01ZxdmN7e5SHxq2T8ML2se1z27ukVtDGGsj9BNRDnoCnUqn++gOXVJ3dw9DiAQAAAABJRU5ErkJggg==")}
+.icon[data-icon="check"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAACf0lEQVR42u2ZvW4TQRRG76ztKE5SIAqUAI+AKBKKPAMJL0CLIqBKEyl9QgVPEFHQhY4WaHCM4AUoiCJRIyiABgnZG++huStdRuvEJmOvJ5pPsnbktddz9N2/XYskJSUlJSVNTkBTjw3AxQ7jLosrDsh0/QD4ArwArgJZVKAK09D1M/7VUxuGIiJZBExNESl08zsikotIT88txRZqLT3eV0f6wKmuvwMrNhxjqWZrwDcg92Bu6fksJmfuAL8U4lRfP4Dbfu7E4sxPA9PX9baen4sBpizNq+qED7NnHZx1mIYm+OoQZ/bLz8XWaz4ogC0CT8pwnPkm6k0BhwYm95xpxuaMhenp+nlsMKUzLysa5zGwrGGWhUjQxqRGdIVp6fGwAuYEuBGkcVYBhIYyjfNAAXomZz4DK0EqWrlxYB14A+wCCyFHDAOzqa74YRYORl83TR8AeA8shoDyYAZAoc4M1JnrwXqNqTbr+kN/TLU5uqhTBuauulKY+QxgLXhFM1CvTKKWsd0B2v8DZa67MQRmayLluSylwJK64kN1xw2/srsD9wyAhXk40ZHG9IZFzR+/c3dHDT/jzBXgdwXMo6kMmwZqwTiVm0Hx3PAz12gD70wByL0wm87kbDY0P274eS53Kybnx7XcBgzZWH4W1Ajf6dQ6OZ+xwb4p6fNezgxz9UivU+9TTy8fOudstD1C3tV/T+MViqpQ+gjMAdsGeDBuZZyV8CvL8CedLgbmvW6o0Wma4ZcbNzDrrzPpzIh9qmem50KPGzE92KiaKKxDm3XcPruLQjnnCg2rAxG5JiLHIvLWOfcaaDnn8kvxJ1RdOeMCQlkAnHOFJCUlJSUlJcWtvzNe0l3s6OaIAAAAAElFTkSuQmCC")}
+.icon[data-icon="export"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAADNklEQVR42u2aP2sUURDAZ/by/yKIikosrRSxsbBQFEuNgpWVoCDBP5V+BT+BhVgo2NgHwYBFwCTGT2CR1s4o2NhE2HPvZ+E8HNe9JG+T3cud++B4e3u7b99vZt7MvNkTaVrTBFCgNTQw7jgZChjgCHB20GESM7ULwBd+t2d2LhlEoJb1bwwmtf5EleZXh6SmRAQRCWtprMqH1QGUORgxuIEG0jpNfbDdaAPUADVADVADFJuvVbTV0FqBwkNVtQu0djKBfP6nqqgqZYWVlIFxD51R1cyOdRdgMqAN7DdhaaVAbn9zAFgUkU/AC2ByJ1IFRgzmtoh8FJE14IaNOVLllmDU+se2FehYvwy0/bpy24fF3LWnc9eFMef4u30FpmPXVKxEQ6b82X1PReSiiLwF2mFdbVdAqtoB7onIc8vMU/t5vSBTr8QDJcAYsOIknzpNTdq1Y1toaNz6u3b+p3261l/ymq4aSoFJYKkH1JTbgv8D5MxtrgAmBWZrgcnHH5v4sptwmPR7YNqueZcDOmPn7/eAuRIcRe1FEOvbBpCHWrUYtZADOgrcdDCZwWTAVe8o+lLZKdBU6ia/AHyw46CBp/Y9y2mmvzAFUJM5qIzNW1ZgZv2FKShZefNL3aTzIJnzZvVqZruBbRPz66WZTizMjpNh7za3M5iDmugBFbQTbWbOCpKd1qUPuiCokd5vxUGlTjOzZcwMmCl6CRAjjTvAN2ANOGfBslUSKoBdi9RMyE5e2v2vo3I8F+EPAd/dZJZiVJ7zfg+BV8DJmAzACfZ6znwf9Aq+hdHY0vZxEWmLSNdOH44p5Yb9jKr+EJEnHlRVs8iq64zNo2MJ9bFeVdmRLTLrTERG7cZOdA34z8YvsTG6qtotsaRTN0bLZeQSA5SXQKk0XlWDYGQX6+PaVH0aoD3SYvYc4dW8AtQ0v5Y9K6kCKItwt7KLb/8E2KgCaB9w3jxMbRoyqFM570ZZoBCHEJHjIrLa5yXSsgDbKgOUiMiEQXVDYOwTiNonCHijTKlqCphn77V5S3qTouRUN6tfW4J5S0Qum9n1y80HC1kXkUcuT0RkyP4QFfUfglxiuVdaNjSa+S/bLwhNemAGZEGGAAAAAElFTkSuQmCC")}
+.icon[data-icon="stop"]{--glyph:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAABpElEQVR42u2ZMU7DQBBF/7c3BRAhCgoOgKjTcIF0SByAe3AHSk7BDaCloaSgQ+IUNIiGZPfTzAqLAtnOrl0wv0kUaWf8drJj7R/A5XK5XK75xKELJDUTP6NIqk5kqZ1j1yWxZoVOAewD0Jj1Q1JZ/FeSURKLVSr/zSRdSfrStHqQtJTU9KkUe8IIwBmAN/s5/fqscbYbAFsACwC3JK8lBZLbvxaGXtFJSdrrQOTG0EzQtBKAo74LwoDgySqV9Q7gxZKqIIAAHANY2fdcqeJAOWG0JM8kLyp1tTWAR8u1GNJ8wg55F9bGW0tcQjnWcmyAsOMLL0oCyVioMrCYo5vN1G/96nIgB3IgB3IgB3IgB3IgB3IgB/qvQLvcWJmv4FIxpzbHauYA2tjVOxbc4GhX8Y8pgbIDcyLp0nYzFTwCCcD5WKs6DPSauybjCsB95SPRdvIWBwoGs+kYghH1HNPWcgUAByg5yjCj/NCM86n1KWmdn6PIOCWPMqyr3eDHa645TolWpTuST5IakmmWoRPKW8NNlYGXQU09xUtFK+NyuVwuV0V9A6cdkAJtRFQZAAAAAElFTkSuQmCC")}
+</style>
+<script type="module" src="handover.js"></script></head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="shell">
+    <aside class="rail" aria-label="App navigation" id="rail"></aside>
+    <div class="workspace">
+      <header class="topbar" id="topbar"></header>
+      <main class="stage" id="main" tabindex="-1"></main>
+    </div>
+  </div>
+  <nav class="dock" id="dock" aria-label="Mobile navigation"></nav>
+  <div id="announce" class="sr" role="status" aria-live="polite"></div>
+  <dialog id="dialog" aria-labelledby="dialog-title"><div id="dialog-body"></div></dialog>
+  <noscript>Enable JavaScript to use the phrasebook and communication controls.</noscript>
+  <script src="cue-vocabulary.js"></script>
+  <script>(() => {
+"use strict";
+const PERSONAL_KEY = "silent-speech.wireframe.personal.v1";
+const LOAN_KEY = "silent-speech.wireframe.loan.v1";
+const TRIAL_KEY = "silent-speech.wireframe.observed.v1";
+const groups = ["Hawker", "Everyday", "Travel"];
+const languages = {"en-SG":"English", "zh-SG":"Mandarin", "ms-SG":"Malay", "ta-SG":"Tamil"};
+const seed = freshDefaultCues();
+const menu = [
+  {id:"speak", label:"Speak", icon:"chat"}, {id:"book", label:"Phrasebook", icon:"book"},
+  {id:"studio", label:"Cue studio", icon:"tune"}, {id:"clinic", label:"Clinic setup", icon:"case"},
+  {id:"lab", label:"Test lab", icon:"chart"}
+];
+const defaultPrefs = {large:false, home:"Hawker"};
+let persistOK = true;
+function loadJSON(storeName, key, fallback) {
+  try { const raw = window[storeName].getItem(rentakStorageKey(key)); return raw ? JSON.parse(raw) : fallback; }
+  catch { return fallback; }
+}
+function storeJSON(storeName, key, data) {
+  try { window[storeName].setItem(rentakStorageKey(key), JSON.stringify(data)); return true; }
+  catch { return false; }
+}
+function cloneSeed() { return seed.map(item => ({...item,slots:(item.slots||[]).map(s=>({...s,options:[...s.options]}))})); }
+function validPhrase(p) {
+  return p && typeof p.id === "string" && typeof p.cue === "string" && typeof p.message === "string"
+    && groups.includes(p.group) && Object.hasOwn(languages,p.lang);
+}
+function createProfile() { return {phrases:cloneSeed(), prefs:{...defaultPrefs}}; }
+const loaded = loadJSON("localStorage", PERSONAL_KEY, null);
+const personal = loaded && Array.isArray(loaded.phrases) && loaded.phrases.every(validPhrase)
+  ? {phrases:loaded.phrases, prefs:{large:!!loaded.prefs?.large, home:groups.includes(loaded.prefs?.home)?loaded.prefs.home:"Hawker"}}
+  : createProfile();
+let loanProfile = createProfile();
+let observed = loadJSON("localStorage", TRIAL_KEY, []);
+if (!Array.isArray(observed)) observed = [];
+observed = observed.filter(t => t && ["camera","buttons","typing","negative"].includes(t.method) && ["A","B"].includes(t.speaker) && typeof t.firstOutcome==="string" && Number.isFinite(t.elapsed));
+let loan = loadJSON("sessionStorage", LOAN_KEY, false) === true;
+const profile = () => loan ? loanProfile : personal;
+const phrases = () => profile().phrases;
+const phraseById = id => phrases().find(p=>p.id === id);
+const cameraPhrases = () => phrases().filter(p=>!p.tapOnly);
+const refById = id => phraseById(id) || seed.find(p=>p.id===id);
+const state = {
+  page:"speak", homeGroup:profile().prefs.home, bookGroup:"All", query:"", sampleCase:"matched", msg:null, candidates:[],
+  sampleSource:"Guided sample", inputCase:"", editorId:null, editorFrom:"book", typedDraft:"", typedLang:"en-SG",slotDraft:[],
+  studioId:phrases()[0]?.id || "", sampleCounts:{}, conflict:false, previewText:"", cameraError:"",
+  loanPack:"Hawker", loanLarge:false, labMethod:"camera", labSpeaker:"A", trial:null, delivery:"",
+  speechToken:0, lastSpoken:"", labSort:"recent"
+};
+let stream = null, cameraGeneration = 0, timerId = null, restoreFocus = null;
+let cloudPlayer=null,cloudUrl=null,cloudRequest=null;
+const esc = s => String(s ?? "").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const icon = name => `<span class="icon" data-icon="${esc(name)}" aria-hidden="true"></span>`;
+const mark = () => '<span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+const el = id => document.getElementById(id);
+const attr = (k,v) => v == null ? "" : ` data-${k}="${esc(v)}"`;
+function attributes(data) { return Object.entries(data || {}).map(([k,v])=>attr(k,v)).join(""); }
+function button(action,label,kind="secondary",glyph="",data={},disabled=false) {
+  return `<button type="button" class="btn ${kind}" data-act="${action}"${attributes(data)}${disabled?" disabled":""}>${glyph?icon(glyph):""}${esc(label)}</button>`;
+}
+function linkButton(action,label,glyph="",data={}) {
+  return `<button class="sm-action" type="button" data-act="${action}"${attributes(data)}>${glyph?icon(glyph):""}${esc(label)}</button>`;
+}
+function selectOptions(items,value) {
+  return items.map(v => {const [key,name]=Array.isArray(v)?v:[v,v];return `<option value="${esc(key)}"${key===value?" selected":""}>${esc(name)}</option>`}).join("");
+}
+function tag(s,style=""){return `<span class="tag ${style}">${esc(s)}</span>`}
+function head(eyebrow,title,subtitle="",right="") {
+  return `<header class="page-head"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1>${subtitle?`<p class="lead">${esc(subtitle)}</p>`:""}</div>${right}</header>`;
+}
+function pills(which,current,sets) {
+  return `<div class="pillbar" role="group" aria-label="Filter by context">${sets.map(v=>`<button class="pill" type="button" data-act="group" data-which="${which}" data-value="${esc(v)}" aria-pressed="${current===v}">${esc(v)}</button>`).join("")}</div>`;
+}
+function phraseRow(p,action="pick",desc=p.message) {
+  return `<button class="phrase" type="button" data-act="${action}" data-id="${esc(p.id)}"><span class="badge-icon">${icon(p.icon||"chat")}</span><span class="phrase-copy"><strong>${esc(p.cue)}</strong><small>${esc(desc)}</small></span><span class="arrow-end">${icon("right")}</span></button>`;
+}
+function announce(text) {
+  const out=el("announce"); out.textContent="";
+  requestAnimationFrame(()=>{out.textContent=text});
+}
+function savePersonal() {
+  if (!loan) {persistOK=storeJSON("localStorage",PERSONAL_KEY,personal);if(!persistOK)announce("Changes are available in this tab only.");}
+}
+function saveObserved() {if(!storeJSON("localStorage",TRIAL_KEY,observed))announce("Trials are in this tab. Export the CSV before closing.");}
+function backBtn(page,label="Back") {return `<div class="back">${linkButton("nav",label,"back",{to:page})}</div>`}
+function area() {
+  return ({review:"speak",repair:"speak",partner:"speak",compose:"speak",type:"speak",edit:"book"})[state.page] || state.page;
+}
+function navButton(item,active,location) {
+  const current=active===item.id;
+  return `<button type="button" class="${location==="rail"?"navbtn ":""}${current?"active":""}" data-act="nav" data-to="${item.id}"${current?' aria-current="page"':""}>${icon(item.icon)}<span>${esc(item.label)}</span></button>`;
+}
+function drawNav() {
+  const current=area();
+  const brand=`<button class="brand" type="button" data-act="nav" data-to="speak" aria-label="Rentak, go to Speak">${mark()}<span>Rentak</span></button>`;
+  const support=loan?[]:menu.slice(3);
+  el("rail").innerHTML=brand+'<div class="rail-label">Personal tools</div><nav class="rail-set" aria-label="Personal tools">'+menu.slice(0,3).map(i=>navButton(i,current,"rail")).join("")+'</nav><div class="rail-support">'+(loan?linkButton("end-loan","Finish loan session","case"):'<div class="rail-label">Team tools</div><nav class="rail-set" aria-label="Team tools">'+support.map(i=>navButton(i,current,"rail")).join("")+'</nav>')+'</div><div class="rail-foot">'+(loan?"":'<a href="live.html">Live conversation</a>')+'</div>';
+  el("topbar").innerHTML=`<div class="top-left">${brand}<span class="device-label desktop-only">${icon(loan?"case":"device")}${loan?"Loan handset":"Personal device"}</span></div><div class="top-right">${tag(loan?"Loan session":"Personal phrases","outline")}<button class="sm-action" data-act="large" aria-label="Larger text" aria-pressed="${profile().prefs.large}">${icon("type")}<span class="desktop-only">Larger text</span></button></div>`;
+  const mobile=menu.slice(0,3).map((i,n)=>navButton({...i,label:["Speak","Phrases","Studio"][n]},current,"dock")).join("");
+  el("dock").innerHTML=mobile+`<button type="button" data-act="tools" aria-label="More tools" class="${["clinic","lab"].includes(current)?"active":""}">${icon("more")}<span>More</span></button>`;
+  document.body.classList.toggle("large",!!profile().prefs.large);
+  if(!persistOK && !loan)el("topbar").querySelector(".top-right .tag").textContent="This tab only";
+}
+function openDialog(title,body) {
+  const d=el("dialog");restoreFocus=document.activeElement;
+  el("dialog-body").innerHTML=`<div class="row-split"><h2 id="dialog-title">${esc(title)}</h2>${linkButton("close-dialog","Close")}</div><div class="dialog-body">${body}</div>`;
+  if(!d.open)d.showModal();
+}
+function closeDialog() {const d=el("dialog");if(d.open)d.close();}
+function stopPreview() {
+  cameraGeneration++;
+  if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;}
+}
+function stopSpeech() {
+  state.speechToken++;
+  cloudRequest?.abort();cloudRequest=null;
+  if(cloudPlayer){cloudPlayer.pause();cloudPlayer.removeAttribute("src");cloudPlayer=null;}
+  if(cloudUrl){URL.revokeObjectURL(cloudUrl);cloudUrl=null;}
+  if("speechSynthesis" in window)window.speechSynthesis.cancel();
+}
+function safePage(id) {
+  const supported=["speak","review","repair","partner","compose","type","book","edit","studio","clinic","lab"];
+  if(!supported.includes(id))return "speak";
+  if(loan && ["clinic","lab"].includes(id))return "speak";
+  if(["review","partner"].includes(id) && !state.msg)return "speak";
+  if(id==="compose"&&!state.msg?.slots?.length)return "speak";
+  if(id==="repair" && !state.inputCase)return "speak";
+  return id;
+}
+function navigate(to,{replace=false,pop=false}={}) {
+  const next=safePage(to);
+  if(state.page!==next){stopPreview();stopSpeech();state.cameraError="";}
+  if(state.page==="lab" && next!=="lab")state.trial=null;
+  state.page=next;closeDialog();
+  if(!pop && location.hash!==`#${next}`){
+    try {history[replace?"replaceState":"pushState"]({}, "", `#${next}`);}catch{}
+  }
+  render();window.scrollTo(0,0);
+  const heading=document.querySelector("main h1");
+  if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+}
+
+
+function cameraPanel() {
+  if(loan) return '<section class="card"><h2>Communicate</h2><p>Choose a phrase or type the message you want to share.</p></section>';
+  return '<section class="card"><h2>Silent word input</h2><p>Capture a silent cue and inspect its measured movement and closest words.</p><a class="btn primary" href="./#live">Open word recognizer</a></section>';
+}
+function speakView() {
+  const visible=phrases().filter(p=>p.group===state.homeGroup);
+  return head("Personal phrasebook","Speak","Mouth a saved cue, choose a phrase, or type a message.")+
+    `<div class="home-grid">${cameraPanel()}<section class="card"><div class="section-head"><h2>Quick phrases</h2>${linkButton("nav","View all","right",{to:"book"})}</div>
+    ${pills("home",state.homeGroup,groups)}<div class="phrases">${visible.length?visible.map(p=>phraseRow(p)).join(""):'<p class="empty">This context has no saved phrases.</p>'}</div></section>
+    <button class="typed-shortcut" type="button" data-act="type-new">${icon("keyboard")}<span><strong>Type a message</strong><small>Write exactly what you want to say.</small></span><span class="end">${icon("right")}</span></button></div>`;
+}
+function renderViewer() {
+  const v=el("camera-video");if(v && stream){v.srcObject=stream;v.play().catch(()=>{});}
+  const canvas=el("mouth-guide");if(!canvas)return;
+  const rect=canvas.getBoundingClientRect(),w=rect.width,h=rect.height;if(w<2 || h<2)return;
+  const scale=Math.min(window.devicePixelRatio||1,2);
+  canvas.width=Math.floor(w*scale);canvas.height=Math.floor(h*scale);
+  const ctx=canvas.getContext("2d");ctx.scale(scale,scale);
+  const cx=w/2,cy=h*.48,sw=Math.min(w*.50,h*1.92,185),sh=sw*.235;
+  const lips=[[-.50,0],[-.36,-.25],[-.19,-.64],[-.08,-.59],[0,-.38],[.08,-.60],[.19,-.64],[.36,-.25],[.50,0],[.35,.37],[.18,.68],[0,.76],[-.18,.68],[-.35,.37]];
+  const mid=[[-.5,0],[-.29,.04],[-.12,-.04],[0,.02],[.12,-.04],[.29,.04],[.5,0]];
+  function line(path,closed,color,weight){
+    ctx.beginPath();path.forEach(([x,y],i)=>ctx[i?"lineTo":"moveTo"](cx+x*sw,cy+y*sh));if(closed)ctx.closePath();
+    ctx.strokeStyle=color;ctx.lineWidth=weight;ctx.lineJoin="round";ctx.stroke();
+  }
+  line(lips,true,"#d9ee87",1.45);line(mid,false,"#aac0a9",1);
+  for(const [x,y] of lips){ctx.beginPath();ctx.arc(cx+x*sw,cy+y*sh,2,0,Math.PI*2);ctx.fillStyle="#e0f4a6";ctx.fill();}
+  const bw=sw*.70,bh=Math.min(h*.35,sh*1.18);
+  ctx.strokeStyle="#adc2a1";ctx.lineWidth=1.1;
+  for(const dx of [-1,1])for(const dy of [-1,1]){
+    const x=cx+dx*bw,y=cy+dy*bh;ctx.beginPath();ctx.moveTo(x-dx*11,y);ctx.lineTo(x,y);ctx.lineTo(x,y-dy*8);ctx.stroke();
+  }
+}
+function reviewView(){
+  const m=state.msg;
+  return backBtn("speak","Back to Speak")+head("Your message","Review message","Check the wording before sharing it.")+
+    `<div class="two-col"><section class="review"><div class="review-meta">${tag(m.source)}${m.cue?tag(`Cue · ${m.cue}`,"outline"):""}</div><div class="cap">Message to share</div><p class="quote">${esc(m.text)}</p>
+      <div class="actions">${button("speak-out","Speak","primary","speaker")}${button("show-only","Show silently","secondary","expand")}</div>
+      <div class="link-row">${m.slots?.length?linkButton("adjust","Adjust details","tune"):""}${linkButton("edit-message","Edit wording","pen")}${linkButton("nav","Choose another","book",{to:"book"})}</div></section>
+      <section class="card"><h2>Message details</h2><div class="notice">${esc(languages[m.lang]||"English")} playback</div><p class="helper">Show silently opens a large message for the person with you.</p>
+      ${!loan && m.lang==="en-SG"?`<details><summary>ElevenLabs voice</summary><p class="helper">Send this wording to ElevenLabs using the voice chosen in <a href="live.html#voice-setup">Voice &amp; call setup</a>. Playback uses account credits.</p>${button("cloud-out","Speak with ElevenLabs","secondary","speaker")}</details>`:""}</section></div>`;
+}
+function repairView() {
+  const ambiguous=state.inputCase==="uncertain"&&state.candidates.length>0;
+  return backBtn("speak","Back to Speak")+head("Check a cue",ambiguous?"Which did you mean?":"Try another way",ambiguous?"Choose the message you meant or mouth your cue again.":"The input did not match a saved cue.")+
+    `<div class="two-col"><section class="card"><div class="row-split"><h2>${ambiguous?"Possible messages":"No match"}</h2>${tag(state.sampleSource,"warn")}</div>
+     <div class="notice warn">${ambiguous?"Two cues were too close to choose between.":"You can retry, use a saved phrase, or type."} Nothing has been spoken.</div>
+     ${ambiguous?`<div class="repair-list">${state.candidates.map(phraseById).filter(Boolean).map(p=>phraseRow(p,"repair-pick")).join("")}</div>`:""}
+     <div class="actions">${button("retry","Retry cue","primary","repeat")}${button("nav","Phrasebook","secondary","book",{to:"book"})}</div>
+     ${linkButton("type-new","Type instead","keyboard")}</section>
+     <section class="card"><h2>Change a cue</h2><p class="lead">If the same pair keeps getting mixed up, practise both or choose a different mouth movement.</p>${linkButton("nav","Open cue studio","tune",{to:"studio"})}</section></div>`;
+}
+function partnerView(){
+  return backBtn("review","Back to review")+head("For your conversation partner","Partner view")+
+    `<section class="partner-card"><div class="cap">My message</div><p class="quote" lang="${esc(state.msg.lang)}">${esc(state.msg.text)}</p><p class="helper" id="delivery-status" role="status">${esc(state.delivery||"Shown silently.")}</p></section>
+    <div class="partner-actions">${button("new-turn","New message","primary","chat")}${button("repeat-out","Speak again","secondary","speaker")}${linkButton("nav","Edit or correct","pen",{to:"review"})}</div>`;
+}
+function typeView() {
+  return backBtn("speak","Back to Speak")+head("Text input","Type a message","Your wording appears on the review screen before it is shared.")+
+   `<form id="type-form" class="card form narrow"><label class="field">Message<textarea id="typed" maxlength="350" required placeholder="I would like…" rows="3">${esc(state.typedDraft)}</textarea></label>
+    <label class="field">Spoken language<select class="clean" id="typed-lang">${selectOptions(Object.entries(languages),state.typedLang)}</select></label>
+    <p class="helper">Choose the language you wrote. A matching installed voice is needed for local audio.</p><p class="form-error" id="type-err" role="status"></p>
+    <div class="actions"><button class="btn primary" type="submit">${icon("right")}Review message</button>${button("nav","Cancel","secondary","",{to:"speak"})}</div></form>`;
+}
+function bookList() {
+  const query=state.query.trim().toLocaleLowerCase();
+  const list=phrases().filter(p=>(state.bookGroup==="All"||p.group===state.bookGroup)&&(!query||`${p.cue} ${p.message}`.toLocaleLowerCase().includes(query)));
+  if(!list.length)return '<div class="empty">No phrases match. Change the filter or add a phrase.</div>';
+  return list.map(p=>`<article class="book-item"><div class="row-split"><strong>${esc(p.cue)}</strong>${tag(p.tapOnly?"Button only":p.group,"outline")}</div><p>${esc(p.message)}</p>
+    <div class="actions">${linkButton("pick","Review phrase","right",{id:p.id})}${linkButton("edit-phrase","Edit","pen",{id:p.id})}</div></article>`).join("");
+}
+function bookView(){
+  return head("Personal phrases","Phrasebook","Save a silent cue and the exact message it should say.",button("add-phrase","Add phrase","primary","plus"))+
+    `<div class="book-toolbar">${pills("book",state.bookGroup,["All",...groups])}<label class="filter-input"><span class="sr">Search phrases</span><input type="search" data-bind="search" id="phrase-search" value="${esc(state.query)}" placeholder="Search phrases"></label></div>
+      <div class="book-grid" id="book-list">${bookList()}</div>`;
+}
+function editorView() {
+  const p=phraseById(state.editorId)||{cue:"",message:"",group:state.homeGroup,lang:"en-SG",tapOnly:false};
+  return backBtn(state.editorFrom,state.editorFrom==="studio"?"Back to studio":"Back to phrasebook")+head("Phrase editor",state.editorId?"Edit phrase":"Add a phrase","Choose a short cue and write the exact words to share.")+
+    `<form class="card form narrow" id="phrase-form"><label class="field">Silent cue<input type="text" id="edit-cue" required maxlength="40" value="${esc(p.cue)}" placeholder="e.g. kopi"></label>
+    <label class="field">Full message<textarea id="edit-full" required maxlength="350" rows="2" placeholder="One kopi-o kosong, takeaway, please.">${esc(p.message)}</textarea></label>
+    <div class="form-row"><label class="field">Context<select class="clean" id="edit-group">${selectOptions(groups,p.group)}</select></label>
+    <label class="field">Spoken language<select class="clean" id="edit-lang">${selectOptions(Object.entries(languages),p.lang)}</select></label></div>
+    <label class="check"><input type="checkbox" id="edit-tap"${p.tapOnly?" checked":""}>Use as a button only</label>
+    ${templateEditor(p)}
+    <p class="helper">${loan?"Loan-session edits stay in this tab until the session ends.":"Personal phrases are stored in this browser when storage is available."}</p><p class="form-error" id="edit-err" role="status"></p>
+    <div class="actions"><button type="submit" class="btn primary">${icon("check")}Save phrase</button>${button("nav","Cancel","secondary","",{to:state.editorFrom})}${p.id?button("remove-phrase","Delete phrase","secondary"):""}</div></form>`;
+}
+function studioView() {
+  if(loan)return '<section class="card"><h2>Loan phrasebook</h2><p>Choose or type a message in this session.</p></section>';
+  return head("Personal vocabulary","Teach your cues","Save real silent takes to build personal reference recordings.")+'<a class="btn primary" href="./#teach">Open cue training</a>';
+}
+function clinicView(){
+  return head("Shared device","Clinic setup","Prepare a temporary phrasebook and hand the device to one person.")+
+    `<div class="two-col"><form id="loan-form" class="card form"><div class="section-head"><h2>Prepare a loan handset</h2>${tag("Local session","outline")}</div>
+    <label class="field">Starting context<select class="clean" id="loan-pack">${selectOptions(groups,state.loanPack)}</select></label>
+    <label class="check"><input type="checkbox" id="loan-large"${state.loanLarge?" checked":""}>Start with larger text</label>
+    <p class="helper">The loan begins with the six starter phrases. Personal phrases and observer logs stay outside the loan view.</p>
+    <button class="btn primary" type="submit">${icon("device")}Start loan session</button></form>
+    <section class="card callouts"><h2>At handover</h2><p><strong>Ask what they need to say.</strong><br><span class="helper">Edit one starter phrase together. Offer a saved phrase or typed message.</span></p><p><strong>Finish the session.</strong><br><span class="helper">End the loan to clear its edits. Reloading starts a fresh loan view.</span></p><p><a href="handover.html">Clear a full Rentak profile for handover</a></p><p><a href="live.html">Open Live conversation</a></p></section></div>`;
+}
+
+
+function templateEditor(p){
+  return `<details class="slot-fields" id="template-editor"><summary>Editable details (optional)</summary>
+    <p class="helper">Let a person change part of a saved message by tapping a choice. Each default must appear once in the full message. Leave unused groups blank.</p>
+    ${[0,1].map(i=>{
+      const s=p.slots?.[i]||{label:"",match:"",options:[]};
+      return `<fieldset><legend class="mini">Choice ${i+1}</legend><div class="form-row">
+        <label class="field">Label<input type="text" id="slot-label-${i}" value="${esc(s.label)}" maxlength="30" placeholder="Drink"></label>
+        <label class="field">Default wording<input type="text" id="slot-match-${i}" value="${esc(s.match)}" maxlength="80" placeholder="kopi-o kosong"></label></div>
+        <label class="field" style="margin-top:8px">Other options, one per line<textarea id="slot-opts-${i}" maxlength="300" rows="2" placeholder="teh-o kosong">${esc((s.options||[]).filter(o=>o!==s.match).join("\n"))}</textarea></label></fieldset>`;
+    }).join("")}</details>`;
+}
+function readTemplateEditor(message){
+  const slots=[],ranges=[];
+  for(const i of [0,1]){
+    const label=el(`slot-label-${i}`).value.trim(),match=el(`slot-match-${i}`).value.trim();
+    const alts=[...new Set(el(`slot-opts-${i}`).value.split("\n").map(s=>s.trim()).filter(s=>s&&s!==match))];
+    if(!label&&!match&&!alts.length)continue;
+    if(!label||!match||!alts.length)return {error:`Complete the label, default and an alternative for choice ${i+1}.`};
+    const start=message.indexOf(match),end=start+match.length;
+    if(start<0||message.indexOf(match,start+1)!==-1)return {error:`The default for “${label}” must occur exactly once in the full message.`};
+    if(ranges.some(([a,b])=>start<b&&end>a))return {error:"Choose two separate parts of the message."};
+    if(alts.length>5)return {error:`Keep up to five alternatives for “${label}”.`};
+    ranges.push([start,end]);slots.push({label,match,options:[match,...alts]});
+  }
+  return {slots};
+}
+function templateText(m,picks){
+  const parts=m.slots.map((s,i)=>({start:m.base.indexOf(s.match),width:s.match.length,value:s.options.includes(picks[i])?picks[i]:s.match})).sort((a,b)=>a.start-b.start);
+  let cursor=0,output="";
+  for(const part of parts){if(part.start<cursor)continue;output+=m.base.slice(cursor,part.start)+part.value;cursor=part.start+part.width;}
+  return output+m.base.slice(cursor);
+}
+function changeSlot(i,j){
+  const chosen=state.msg?.slots?.[i]?.options?.[j];if(chosen===undefined)return;
+  state.slotDraft[i]=chosen;
+  const group=document.querySelector(`[data-slot-group="${i}"]`);
+  if(group)group.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",`${Number(b.dataset.option)===j}`));
+  el("composed-message").textContent=templateText(state.msg,state.slotDraft);
+}
+function composeView(){
+  const m=state.msg;
+  if(state.slotDraft.length!==m.slots.length)state.slotDraft=[...m.picks];
+  return backBtn("review","Back to review")+head("Message choices","Adjust details","Tap the options you want, then review the complete message.")+
+    `<section class="card narrow"><div class="cap" style="color:var(--teal)">Message preview</div>
+      <p class="draft-line" id="composed-message" aria-live="polite">${esc(templateText(m,state.slotDraft))}</p>
+      ${m.slots.map((s,i)=>`<fieldset class="choice-set" data-slot-group="${i}"><legend>${esc(s.label)}</legend><div class="pillbar">${s.options.map((opt,j)=>`<button type="button" class="pill" data-act="slot" data-slot="${i}" data-option="${j}" aria-pressed="${state.slotDraft[i]===opt}">${esc(opt)}</button>`).join("")}</div></fieldset>`).join("")}
+      <div class="actions">${button("commit-slots","Review choices","primary","check")}${button("nav","Cancel","secondary","",{to:"review"})}</div></section>`;
+}
+
+
+const methods=[["camera","Camera cue"],["buttons","Saved buttons"],["typing","Typing"],["negative","Unrelated movement"]];
+const negativePrompts=[
+  {id:"neutral",cue:"Hold a neutral expression",message:"No phrase is intended."},
+  {id:"smile",cue:"Smile",message:"No phrase is intended."},
+  {id:"turn",cue:"Turn slightly away",message:"No phrase is intended."},
+  {id:"unknown",cue:"Mouth an unrelated word",message:"Choose a word outside the enrolled set."}
+];
+const methodName = id => methods.find(([key])=>key===id)?.[1]||id;
+const who = s => `Speaker ${s}`;
+function balancedPrompt(method,speaker) {
+  const pool=method==="negative"?negativePrompts:seed;
+  const rows=observed.filter(t=>t.method===method && t.speaker===speaker);
+  const counts=pool.map(p=>rows.filter(row=>row.expectedId===p.id).length);
+  const lowest=Math.min(...counts);
+  const choices=pool.filter((p,idx)=>counts[idx]===lowest);
+  return choices[Math.floor(Math.random()*choices.length)];
+}
+function beginTrial() {
+  const target=balancedPrompt(state.labMethod,state.labSpeaker);
+  state.trial={method:state.labMethod,speaker:state.labSpeaker,target,started:performance.now(),elapsed:null};
+  render();announce("Observer timer started.");el("trial-stop")?.focus();
+}
+function stopTrial() {
+  if(!state.trial||state.trial.elapsed!==null)return;
+  state.trial.elapsed=Math.max(.01,(performance.now()-state.trial.started)/1000);
+  render();announce("Timer stopped. Record what happened.");el("first-result")?.focus();
+}
+function commitTrial() {
+  const t=state.trial;if(!t||t.elapsed===null)return;
+  const usesModel=t.method==="camera"||t.method==="negative";
+  const first=usesModel?el("first-result")?.value:"manual";
+  const reached=t.method==="negative"?"na":el("listener-result")?.value;
+  const retries=el("trial-retries");
+  if(!retries.reportValidity())return;
+  if(!first||!reached){el("trial-error").textContent="Select the observed result before saving.";return;}
+  let outcome="manual";
+  if(t.method==="camera")outcome=first==="none"?"rejected":first===t.target.id?"correct":"wrong";
+  if(t.method==="negative")outcome=first==="none"?"quiet":"false suggestion";
+  observed.push({
+    at:new Date().toISOString(),speaker:t.speaker,method:t.method,expectedId:t.target.id,
+    expected:t.target.cue,first:first==="none"?"":first==="manual"?"Manual":(seed.find(p=>p.id===first)?.cue||""),
+    firstOutcome:outcome,delivered:reached==="na"?null:reached==="yes",
+    elapsed:Math.round(t.elapsed*100)/100,source:"observer",retries:retries.valueAsNumber
+  });
+  saveObserved();state.trial=null;render();announce("Observed trial saved.");
+}
+function median(values) {
+  if(!values.length)return null;
+  const sorted=[...values].sort((a,b)=>a-b),mid=Math.floor(sorted.length/2);
+  return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
+}
+function labOverview() {
+  const cam=observed.filter(t=>t.method==="camera"), neg=observed.filter(t=>t.method==="negative");
+  const n=(rows,key)=>rows.filter(t=>t.firstOutcome===key).length;
+  const accuracy=cam.length?`${n(cam,"correct")} / ${cam.length}`:"—";
+  const falseSuggestions=neg.length?`${n(neg,"false suggestion")} / ${neg.length}`:"—";
+  const stats=[["First choice correct",accuracy,"Camera attempts"],["False suggestions",falseSuggestions,"Unrelated movements"],["Observed trials",String(observed.length),"All methods"]];
+  const summary=methods.slice(0,3).map(([method,label])=>{
+    const rows=observed.filter(t=>t.method===method), sent=rows.filter(t=>t.delivered===true);
+    const mid=median(sent.map(t=>t.elapsed));
+    return `<tr><td>${esc(label)}</td><td>${sent.length} / ${rows.length}</td><td>${mid===null?"—":mid.toFixed(1)+" s"}</td></tr>`;
+  }).join("");
+  return `<div class="metric-grid">${stats.map(([title,value,description])=>`<div class="metric"><span>${title}</span><b>${value}</b><small>${description}</small></div>`).join("")}</div>
+    <div class="two-col"><form id="lab-start-form" class="card form"><h2>Time an observed trial</h2><div class="form-row"><label class="field">Speaker<select id="lab-speaker" class="clean">${selectOptions([["A","Speaker A"],["B","Speaker B"]],state.labSpeaker)}</select></label>
+    <label class="field">Method<select id="lab-method" class="clean">${selectOptions(methods,state.labMethod)}</select></label></div>
+    <p class="helper">Use an independent test device and the six starter cues. Show the prompt only to the speaker. Stop the timer when the intended message reaches the listener or the attempt ends.</p>
+    <button class="btn primary" type="submit">${icon("time")}Start observed trial</button></form>
+    <section class="card"><h2>Time to communicate</h2><p class="helper" style="margin:6px 0 9px">Median time among delivered messages, including retries.</p><table class="lab-table"><thead><tr><th>Input</th><th>Delivered / tried</th><th>Median</th></tr></thead><tbody>${summary}</tbody></table>
+    <p class="helper" style="margin-top:10px">Camera results · ${n(cam,"correct")} correct, ${n(cam,"wrong")} wrong, ${n(cam,"rejected")} rejected.</p></section></div>
+    <section class="card" style="margin-top:16px"><div class="section-head"><h2>Observer log</h2>${button("export","Export CSV","secondary","export",{},observed.length===0)}</div>
+    ${observed.length?`<table class="lab-table"><thead><tr><th>Speaker</th><th>Method</th><th>Prompt</th><th>First result</th></tr></thead><tbody>${observed.slice(-6).reverse().map(r=>`<tr><td>${esc(r.speaker)}</td><td>${esc(methodName(r.method))}</td><td>${esc(r.expected)}</td><td>${esc(r.firstOutcome)}</td></tr>`).join("")}</tbody></table>`:'<p class="empty">No observed trials yet. Guided samples never enter this log.</p>'}
+    </section>`;
+}
+function labView() {
+  const header=head("Team tools","Test lab","Measure first choices, false suggestions and time to the intended message.");
+  const t=state.trial;if(!t)return header+labOverview();
+  const reading=t.elapsed===null;
+  const frozen=t.elapsed===null?0:t.elapsed;
+  const model=t.method==="camera"||t.method==="negative";
+  return header+`<section class="card narrow"><div class="section-head"><h2>${reading?"Observer timer":"Log the outcome"}</h2>${tag("Observed trial","outline")}</div>
+    <p class="mini">${who(t.speaker)} · ${esc(methodName(t.method))}</p><p class="cue-word">${esc(t.target.cue)}</p><p class="cue-message">${esc(t.target.message)}</p>
+    <div class="timer" id="timer-text">${frozen.toFixed(1)} s</div>
+    ${reading?`<div class="actions"><button class="btn primary" type="button" id="trial-stop" data-act="stop-trial">${icon("stop")}Stop timer</button>${button("discard-trial","Discard trial","secondary")}</div>`:
+      `<form id="lab-result-form" class="form">${model?`<label class="field">First suggestion observed<select id="first-result" class="clean" required>${selectOptions([["","Choose result"],["none","No suggestion"],...seed.map(s=>[s.id,s.cue])],"")}</select></label>`:""}
+        ${t.method!=="negative"?`<label class="field">Did the listener get the intended message?<select id="listener-result" class="clean" required>${selectOptions([["","Choose outcome"],["yes","Yes"],["no","No"]],"")}</select></label>`:""}
+        <label class="field">Retries before the turn ended<input class="clean" id="trial-retries" type="number" min="0" max="99" value="0" required></label>
+        <p class="form-error" id="trial-error" role="status"></p><div class="actions"><button class="btn primary" type="submit">${icon("check")}Save observed trial</button>${button("discard-trial","Discard trial","secondary")}</div></form>`}
+   </section>`;
+}
+function csvField(value) {
+  let str=value===null||value===undefined?"":String(value);
+  if(/^[=+\-@\t\r]/.test(str))str="'"+str;
+  return '"'+str.replaceAll('"','""')+'"';
+}
+function csvText() {
+  const keys=["at","speaker","method","expected","first","firstOutcome","delivered","elapsed","source","retries"];
+  return [keys,...observed.map(t=>keys.map(k=>t[k]))].map(row=>row.map(csvField).join(",")).join("\r\n");
+}
+function exportCSV() {
+  if(!observed.length)return;
+  openDialog("Export observed trials",`<label class="field">CSV for ${observed.length} recorded trials<textarea id="csv-export" rows="4" readonly>${esc(csvText())}</textarea></label><div class="actions" style="margin-top:14px">${button("download-csv","Download CSV","primary","export")}${button("copy-csv","Copy CSV","secondary")}${button("close-dialog","Done","secondary")}</div><p id="csv-status" role="status"></p>`);
+}
+function downloadCSV() {
+  if(!observed.length)return;
+  const url=URL.createObjectURL(new Blob([csvText()],{type:"text/csv;charset=utf-8"}));
+  const link=document.createElement("a");link.href=url;link.download="rentak-observer-trials.csv";link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function copyCSV() {
+  const field=el("csv-export");if(!field)return;
+  try {await navigator.clipboard.writeText(field.value);el("csv-status").textContent="Copied to clipboard.";}
+  catch {field.focus();field.select();el("csv-status").textContent="CSV selected. Use your device’s copy command.";}
+}
+
+
+function render() {
+  if(timerId){clearInterval(timerId);timerId=null;}
+  drawNav();
+  const views={speak:speakView,review:reviewView,repair:repairView,partner:partnerView,compose:composeView,type:typeView,book:bookView,edit:editorView,studio:studioView,clinic:clinicView,lab:labView};
+  el("main").innerHTML=views[safePage(state.page)]();
+  if(!loan && state.page==="lab") el("main").insertAdjacentHTML("afterbegin",'<p><a class="sm-action" href="./#test">Open the recognizer blind test</a></p>');
+  if(!loan && state.page==="book") el("main").insertAdjacentHTML("afterbegin",'<p><a class="sm-action" href="live.html">Live session</a> <a class="sm-action" href="sentence.html">Sentence rehearsal</a> <a class="sm-action" href="./#live">Word recognizer</a></p>');
+  renderViewer();
+  if(state.page==="lab" && state.trial?.elapsed===null){
+    const tick=()=>{const out=el("timer-text");if(out&&state.trial)out.textContent=((performance.now()-state.trial.started)/1000).toFixed(1)+" s";};
+    tick();timerId=setInterval(tick,100);
+  }
+}
+function choose(p, source) {
+  if(!p)return;
+  const slots=(p.slots||[]).filter(s=>s&&typeof s.match==="string"&&Array.isArray(s.options)&&s.options.length>1);
+  state.msg={id:p.id||"",cue:p.cue||"",lang:p.lang||"en-SG",text:p.message,base:p.message,slots,picks:slots.map(s=>s.match),source};
+  state.delivery="";navigate("review");
+}
+function clearTurn() {
+  stopSpeech();state.msg=null;state.inputCase="";state.candidates=[];state.typedDraft="";state.typedLang="en-SG";state.delivery="";
+  navigate("speak");
+}
+function applyRecognition(event) {
+  if(state.page!=="speak"||!event||!["matched","uncertain","reject"].includes(event.status))return false;
+  const validSource=["camera","sample"].includes(event.source);if(!validSource)return false;
+  const source=event.source==="camera"?"Camera result":"Guided sample";
+  const current=new Set(cameraPhrases().map(v=>v.id));
+  const ids=[...new Set((Array.isArray(event.candidateIds)?event.candidateIds:[]).filter(id=>current.has(id)))].slice(0,2);
+  state.candidates=ids;state.sampleSource=source;
+  if(event.status==="matched"&&ids.length===1){state.inputCase="matched";choose(phraseById(ids[0]),source);return true;}
+  state.inputCase=event.status==="uncertain"&&ids.length===2?"uncertain":"reject";
+  if(state.inputCase==="reject")state.candidates=[];
+  state.msg=null;navigate("repair");return true;
+}
+// The recognition team can submit a camera result through this adapter. It never plays audio.
+window.SilentSpeechInput=Object.freeze({submit:applyRecognition});
+function runSample() {
+  const available=cameraPhrases();if(!available.length)return;
+  const options=[...available.filter(p=>p.group===state.homeGroup),...available.filter(p=>p.group!==state.homeGroup)];
+  if(state.sampleCase==="matched")applyRecognition({source:"sample",status:"matched",candidateIds:[options[0].id]});
+  else if(state.sampleCase==="uncertain")applyRecognition({source:"sample",status:"uncertain",candidateIds:options.slice(0,2).map(p=>p.id)});
+  else applyRecognition({source:"sample",status:"reject",candidateIds:[]});
+}
+async function cameraPreview() {
+  const generation=++cameraGeneration;state.cameraError="";
+  try {
+    if(!navigator.mediaDevices?.getUserMedia)throw new Error("unsupported");
+    const pending=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});
+    if(generation!==cameraGeneration||state.page!=="speak"){pending.getTracks().forEach(t=>t.stop());return;}
+    if(stream)stream.getTracks().forEach(t=>t.stop());stream=pending;
+    render();announce("Camera preview is on. The sample input is simulated.");
+  } catch {
+    if(generation!==cameraGeneration||state.page!=="speak")return;
+    state.cameraError="Camera unavailable here. Sample input, saved phrases and typing still work.";render();announce(state.cameraError);
+  }
+}
+function localVoiceFor(lang) {
+  if(!("speechSynthesis" in window))return null;
+  const voices=speechSynthesis.getVoices().filter(v=>v.localService===true);
+  const normal=t=>String(t).replaceAll("_","-").toLowerCase();
+  return voices.find(v=>normal(v.lang)===normal(lang)) || voices.find(v=>normal(v.lang).split("-")[0]===normal(lang).split("-")[0]) || null;
+}
+async function share(withAudio) {
+  if(!state.msg)return;
+  state.msg.repeatVoice=withAudio==="cloud"?"cloud":true;
+  navigate("partner");stopSpeech();const token=state.speechToken;
+  const setStatus=message=>{if(state.speechToken!==token||state.page!=="partner")return;state.delivery=message;const out=el("delivery-status");if(out)out.textContent=message;};
+  if(!withAudio){setStatus("Shown silently.");return;}
+  if(withAudio==="cloud" && !loan){
+    setStatus("Preparing ElevenLabs audio…");
+    const text=state.msg.text,controller=new AbortController();
+    cloudRequest=controller;
+    try{
+      const {requestCloudAudio}=await import("./cloud-audio.js");
+      if(token!==state.speechToken)return;
+      const audio=await requestCloudAudio(text,controller.signal);
+      if(token!==state.speechToken)return;
+      cloudUrl=URL.createObjectURL(audio);
+      cloudPlayer=new Audio(cloudUrl);
+      cloudPlayer.onended=()=>setStatus("ElevenLabs playback finished.");
+      await cloudPlayer.play();setStatus("Speaking with ElevenLabs…");
+    }catch(error){setStatus(error.message);}
+    return;
+  }
+  const lang=state.msg.lang;
+  const voice=localVoiceFor(lang);
+  if(!voice||!("SpeechSynthesisUtterance" in window)){
+    setStatus(`Message displayed. A local ${languages[lang]||"matching"} voice is unavailable in this browser.`);return;
+  }
+  const u=new SpeechSynthesisUtterance(state.msg.text);u.lang=lang;u.voice=voice;
+  u.onstart=()=>setStatus("Speaking on this device…");
+  u.onend=()=>setStatus("Playback finished.");
+  u.onerror=()=>setStatus("Playback unavailable. Your message is visible.");
+  setStatus("Starting voice playback…");
+  try{speechSynthesis.speak(u);}catch{setStatus("Playback unavailable. Your message is visible.");}
+}
+function prepareEditor(id="",from="book") {state.editorId=id;state.editorFrom=from;navigate("edit");}
+function submitPhrase() {
+  const cue=el("edit-cue").value.trim(),message=el("edit-full").value.trim(),group=el("edit-group").value,lang=el("edit-lang").value,tapOnly=el("edit-tap").checked;
+  const err=el("edit-err");
+  if(!cue||!message){err.textContent="Enter both a cue and a message.";return;}
+  const duplicate=phrases().some(p=>p.id!==state.editorId&&p.cue.toLocaleLowerCase()===cue.toLocaleLowerCase());
+  if(duplicate){err.textContent="This cue is already in the phrasebook. Choose a different cue.";return;}
+  const parsed=readTemplateEditor(message);
+  if(parsed.error){err.textContent=parsed.error;el("template-editor").open=true;return;}
+  const slots=parsed.slots;
+  const p=phraseById(state.editorId);
+  if(p){
+    if(p.cue!==cue){delete state.sampleCounts[p.id];state.conflict=false;}
+    Object.assign(p,{cue,message,group,lang,tapOnly,slots});
+  }else{
+    const id=globalThis.crypto?.randomUUID?crypto.randomUUID():`p${Date.now()}${Math.random().toString(36).slice(2,6)}`;
+    phrases().push({id,cue,message,group,lang,tapOnly,icon:"chat",slots});
+  }
+  savePersonal();state.bookGroup="All";state.query="";navigate(state.editorFrom);announce("Phrase saved.");
+}
+function temporaryReset(){
+  stopPreview();stopSpeech();state.msg=null;state.candidates=[];state.inputCase="";state.typedDraft="";state.typedLang="en-SG";
+  state.query="";state.bookGroup="All";state.sampleCase="matched";state.editorId=null;state.editorFrom="book";
+  state.sampleCounts={};state.conflict=false;state.trial=null;state.homeGroup=profile().prefs.home;state.studioId=phrases()[0]?.id||"";
+  state.cameraError="";state.delivery="";
+}
+function startLoan() {
+  state.loanPack=el("loan-pack").value;state.loanLarge=el("loan-large").checked;
+  loanProfile=createProfile();loanProfile.prefs={home:state.loanPack,large:state.loanLarge};
+  loan=true;storeJSON("sessionStorage",LOAN_KEY,true);temporaryReset();navigate("speak");announce("Loan session started.");
+}
+function finishLoan() {
+  loan=false;storeJSON("sessionStorage",LOAN_KEY,false);loanProfile=createProfile();temporaryReset();navigate("clinic");announce("Loan phrases cleared.");
+}
+function openTools() {
+  const items=loan?`<p class="helper">This is a temporary loan handset.</p>${button("end-loan","Finish loan session","secondary","case")}`:
+    menu.slice(3).map(m=>navButton(m,area(),"rail")).join("");
+  openDialog("More tools",`<div class="tools-menu">${items}</div>`);
+}
+function actions(name,data) {
+  switch(name){
+    case "nav":navigate(data.to);break;
+    case "tools":openTools();break;
+    case "close-dialog":closeDialog();break;
+    case "large":profile().prefs.large=!profile().prefs.large;savePersonal();render();announce(profile().prefs.large?"Larger text enabled.":"Standard text enabled.");break;
+    case "group":if(data.which==="home"){state.homeGroup=data.value;profile().prefs.home=data.value;savePersonal();}else state.bookGroup=data.value;render();break;
+    case "run-sample":runSample();break;
+    case "open-camera":void cameraPreview();break;
+    case "stop-camera":stopPreview();render();break;
+    case "pick":choose(phraseById(data.id),"Saved button");break;
+    case "repair-pick":choose(phraseById(data.id),"Selected after cue check");break;
+    case "adjust":if(state.msg?.slots.length){state.slotDraft=[...state.msg.picks];navigate("compose");}break;
+    case "slot":changeSlot(Number(data.slot),Number(data.option));break;
+    case "commit-slots":if(state.msg){state.msg.picks=[...state.slotDraft];state.msg.text=templateText(state.msg,state.msg.picks);navigate("review");}break;
+    case "type-new":state.typedDraft="";state.typedLang="en-SG";navigate("type");break;
+    case "edit-message":if(state.msg){state.typedDraft=state.msg.text;state.typedLang=state.msg.lang;navigate("type");}break;
+    case "speak-out":share(true);break;
+    case "repeat-out":share(state.msg?.repeatVoice||true);break;
+    case "cloud-out":share("cloud");break;
+    case "show-only":share(false);break;
+    case "new-turn":clearTurn();break;
+    case "retry":state.sampleCase="matched";navigate("speak");break;
+    case "add-phrase":prepareEditor();break;
+    case "edit-phrase":prepareEditor(data.id,"book");break;
+    case "remove-phrase":
+      if(phraseById(state.editorId))openDialog("Delete this phrase?",'<p>Remove this phrase and its enrolled cue from this profile.</p>'+button("confirm-remove-phrase","Delete phrase","danger")+button("close-dialog","Keep phrase","secondary"));
+      break;
+    case "confirm-remove-phrase":{
+      const id=state.editorId;
+      if(!id||!phraseById(id))break;
+      if(!loan){
+        const key="silent-speech.recognition.v2",bank=loadJSON("localStorage",key,null);
+        if(bank){for(const method of ["mesh","patch"])if(bank[method])delete bank[method][id];storeJSON("localStorage",key,bank);}
+      }
+      profile().phrases=phrases().filter(p=>p.id!==id);
+      if(state.msg?.id===id){stopSpeech();state.msg=null;}
+      delete state.sampleCounts[id];state.editorId="";savePersonal();navigate("book");announce("Phrase removed.");
+      break;
+    }
+    case "change-studio-cue":prepareEditor(data.id,"studio");break;
+    case "add-take":state.sampleCounts[state.studioId]=Math.min(8,(state.sampleCounts[state.studioId]||0)+1);render();announce(`${state.sampleCounts[state.studioId]} of eight sample takes.`);break;
+    case "restart-takes":state.sampleCounts[state.studioId]=0;state.conflict=false;render();break;
+    case "show-conflict":state.conflict=true;render();announce("Example cue clash displayed.");break;
+    case "tap-only":{
+      const p=phraseById(data.id);if(p){p.tapOnly=true;savePersonal();state.conflict=false;render();announce("Phrase kept as a button.");}break;}
+    case "end-loan":openDialog("Finish this loan?",`<p>Ending the session clears its phrases and returns to clinic setup.</p><div class="actions" style="margin-top:17px">${button("finish-loan","End and clear loan","danger")}${button("close-dialog","Keep using","secondary")}</div>`);break;
+    case "finish-loan":finishLoan();break;
+    case "stop-trial":stopTrial();break;
+    case "discard-trial":state.trial=null;render();announce("Trial discarded.");break;
+    case "export":exportCSV();break;
+    case "copy-csv":void copyCSV();break;
+    case "download-csv":downloadCSV();break;
+  }
+}
+document.addEventListener("click",event=>{
+  const target=event.target.closest("button[data-act]");
+  if(target&&!target.disabled)actions(target.dataset.act,target.dataset);
+});
+document.addEventListener("change",event=>{
+  const t=event.target;
+  if(t.dataset.bind==="sample-case")state.sampleCase=t.value;
+  if(t.dataset.bind==="studio-cue"){state.studioId=t.value;state.conflict=false;render();}
+  if(t.id==="typed-lang")state.typedLang=t.value;
+  if(t.id==="loan-pack")state.loanPack=t.value;
+  if(t.id==="loan-large")state.loanLarge=t.checked;
+  if(t.id==="lab-speaker")state.labSpeaker=t.value;
+  if(t.id==="lab-method")state.labMethod=t.value;
+});
+document.addEventListener("input",event=>{
+  const t=event.target;
+  if(t.dataset.bind==="search"){state.query=t.value;el("book-list").innerHTML=bookList();}
+  if(t.id==="typed")state.typedDraft=t.value;
+});
+document.addEventListener("submit",event=>{
+  if(!event.target.matches("form"))return;
+  event.preventDefault();
+  switch(event.target.id){
+    case "phrase-form":submitPhrase();break;
+    case "type-form":{
+      const text=el("typed").value.trim();
+      if(!text){el("type-err").textContent="Write a message first.";return;}
+      choose({message:text,lang:el("typed-lang").value},"Typed message");break;}
+    case "loan-form":startLoan();break;
+    case "lab-start-form":state.labSpeaker=el("lab-speaker").value;state.labMethod=el("lab-method").value;beginTrial();break;
+    case "lab-result-form":commitTrial();break;
+  }
+});
+window.addEventListener("popstate",()=>navigate(location.hash.slice(1),{pop:true}));
+el("dialog").addEventListener("close",()=>{if(restoreFocus?.isConnected)restoreFocus.focus();restoreFocus=null;});
+window.addEventListener("resize",()=>{if(el("mouth-guide"))renderViewer();});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){const hadStream=!!stream;stopPreview();stopSpeech();if(hadStream&&state.page==="speak")render();}});
+window.addEventListener("pagehide",()=>{stopPreview();stopSpeech();});
+if("speechSynthesis" in window)window.speechSynthesis.getVoices();
+const inbound=location.hash.match(/^#(matched|chosen|wearable|singlecue)=([A-Za-z0-9_-]+)$/);
+if(!loan && inbound && phraseById(inbound[2]) && !phraseById(inbound[2]).tapOnly){
+  const sources={singlecue:"Selected after a single-cue suggestion",matched:"Camera match · personal cue",chosen:"Chosen from two camera candidates",wearable:"Chosen after wearable cue replay"};
+  choose(phraseById(inbound[2]),sources[inbound[1]]);
+}else{state.page=safePage(location.hash.slice(1)); render();}
+
+})();</script>
+</body>
+</html>
