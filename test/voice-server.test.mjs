@@ -108,10 +108,24 @@ test('clone, speak, remember across a restart, and delete an owned voice', async
   assert.equal((await second.status()).source, 'none');
   const created = await person.clone();
   assert.equal(created.status, 201);
-  assert.deepEqual(await created.json(), { configured: true, source: 'clone', ready: true, requiresVerification: false, canDelete: true, name: 'Test voice' });
+  const {revision, ...createdProfile} = await created.json();
+  assert.ok(revision);
+  assert.deepEqual(createdProfile, { configured: true, source: 'clone', ready: true, requiresVerification: false, canDelete: true, name: 'Test voice', confirmed:false });
+  const selection = '/api/voice/selection';
+  const confirm = body => ({method:'POST',body});
+  assert.equal((await second.request(selection,confirm(revision))).status,409);
+  assert.equal((await person.request(selection,confirm('outdated'))).status,409);
   const spoken = await person.speak('Thursday after four');
   assert.equal(spoken.headers.get('Content-Type'), 'audio/mpeg');
   assert.equal(await spoken.text(), 'ID3test');
+  const speakConfirmed = () => person.request('/api/voice/speak', {method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({text:'Thursday after four', revision, confirmedOnly:true})});
+  assert.equal((await speakConfirmed()).status,409);
+  assert.equal((await person.request(selection,confirm(revision))).status,200);
+  assert.equal((await speakConfirmed()).status,200);
+  assert.equal((await person.request(selection,{method:'DELETE',body:'outdated'})).status,409);
+  assert.equal((await person.request('/api/voice/clone',{method:'DELETE',body:'outdated'})).status,409);
+  assert.equal((await person.status()).confirmed,true);
   assert.equal((await second.speak('Hello')).status, 409);
   assert.equal((await second.forget()).status, 200);
   assert.equal(f.provider.calls.filter(x => x.method === 'DELETE').length, 0);
@@ -120,6 +134,10 @@ test('clone, speak, remember across a restart, and delete an owned voice', async
   assert.ok(!/RIFF|private-file|test-key|Thursday/.test(stored));
   await f.restart();
   assert.equal((await person.status()).ready, true);
+  assert.equal((await person.status()).confirmed, true);
+  assert.equal((await person.request(selection,{method:'DELETE'})).status,200);
+  assert.equal((await person.status()).confirmed, false);
+  assert.equal((await speakConfirmed()).status,409);
   assert.equal((await person.clone()).status, 409);
   assert.equal((await person.forget()).status, 200);
   assert.equal((await person.status()).source, 'none');
@@ -177,12 +195,19 @@ test('verification blocks speech until the provider confirms verification', asyn
 test('configured voice survives delete, personal clone takes precedence and can be forgotten', async t => {
   const f = await fixture(t, { defaultVoice: 'existing_voice' });
   const browser = f.browser();
-  assert.deepEqual(await browser.status(), { configured: true, source: 'configured', ready: true, requiresVerification: false, canDelete: false, name: 'Configured voice' });
+  assert.deepEqual(await browser.status(), { configured: true, source: 'configured', ready: true, requiresVerification: false, canDelete: false, name: 'Configured voice', confirmed:false, revision:null });
+  const guarded = guard => browser.request('/api/voice/speak',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({text:'Hello',...guard})});
+  assert.equal((await guarded({configuredOnly:true})).status,200);
   await browser.speak('Hello');
   assert.match(f.provider.calls.at(-1).route, /existing_voice$/);
   await browser.forget();
   assert.equal(f.provider.calls.filter(x => x.method === 'DELETE').length, 0);
   await browser.clone();
+  const calls = f.provider.calls.length;
+  assert.equal((await guarded({configuredOnly:true})).status,409);
+  assert.equal((await guarded({selectedOnly:true})).status,409);
+  assert.equal(f.provider.calls.length,calls);
   await browser.speak('Hello');
   assert.match(f.provider.calls.at(-1).route, /mock_clone$/);
   f.provider.deleteStatus = 503;

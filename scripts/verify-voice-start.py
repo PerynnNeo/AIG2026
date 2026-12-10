@@ -96,7 +96,7 @@ def check(browser, origin):
     assert not page.evaluate("voiceRequests.length")
 
     # The explicitly chosen cloud provider must stay selected even without a ready clone.
-    cloud = {"configured": True, "ready": False}
+    cloud = {"configured": True, "ready": False, "source":"clone", "confirmed":True, "revision":"test-voice"}
     paid = []
     def synthesize(route):
         paid.append(route.request.post_data_json["text"].lower())

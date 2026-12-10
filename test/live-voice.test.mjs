@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {resolveObjectURL} from 'node:buffer';
 import {createAudienceLink} from '../public/audience-link.js';
 import {createLiveOutput} from '../public/live-output.js';
-import {bindCloudVoice} from '../public/cloud-voice-setup.js';
+import {requestCloudAudio} from '../public/cloud-audio.js';
 import {estimateOutputMs} from '../public/audio-clock.js';
 import {listenerSummary} from '../public/live-timing.js';
 
@@ -100,13 +100,13 @@ test('cloud release plays only in activated Audience; invalid words and private 
   const b=browser(t), localStarts=webAudio(t), requests=[], starts=[], timings=[];
   substitute(t,'fetch',async (url, options={}) => {
     requests.push([url,options.body]);
-    if (url.endsWith('/status')) return Response.json({ready:true});
+    if (url.endsWith('/status')) return Response.json({ready:true,confirmed:true,revision:'selected-voice'});
     return new Response(Uint8Array.of(1),{headers:{'content-type':'audio/mpeg'}});
   });
   const out = createLiveOutput({onLatency:e=>starts.push(e.id),onTiming:e=>timings.push(e)});
   t.after(()=>out.close());
   assert.equal(out.getState().provider,'local');
-  out.selectProvider('cloud'); out.setCloudReady(true);
+  out.selectProvider('cloud'); out.setCloudReady(true,false,'selected-voice');
   out.openAudience(); b.connect();
   await assert.rejects(out.setEnabled(true),/Enable audio/);
   b.receive({type:'activated'}); await out.setEnabled(true);
@@ -117,7 +117,7 @@ test('cloud release plays only in activated Audience; invalid words and private 
   const inputEndedAt=performance.now();
   out.enqueue('yes','approved words',{valid:()=>true,phraseId:17,jobId:'unit-4',revision:3,endedAt:inputEndedAt}); await settled();
   assert.deepEqual(requests.map(r=>r[0]),['/api/voice/speak']);
-  assert.deepEqual(JSON.parse(requests[0][1]),{text:'approved words'});
+  assert.deepEqual(JSON.parse(requests[0][1]),{text:'approved words',revision:'selected-voice',confirmedOnly:true});
   const seq=b.sent.at(-1).seq;
   const childStart=performance.now()-1;
   b.receive({type:'buffered',seq});
@@ -151,31 +151,22 @@ test('an installed voice works without a reference and is restricted to the room
   await assert.rejects(out.setEnabled(true),/Installed voices/);
 });
 
-test('cloud clone sends explicit consent, reports provider verification, and requires confirmation for deletion',async t=>{
-  const entries=new Map(), requests=[], changes=[];
-  const el=id=>{
-    if (!entries.has(id)) entries.set(id,{value:'',checked:false,files:[],addEventListener(){}});
-    return entries.get(id);
-  };
-  substitute(t,'document',{getElementById:el});
+test('Live sends the selected voice guard in one speech request and returns server conflicts',async t=>{
+  const requests=[];
   substitute(t,'fetch',async (url, options={})=>{
-    requests.push({url,options});
-    const clone=options.method==='POST';
-    return Response.json({configured:true,source:clone?'clone':'none',ready:false,requiresVerification:clone,canDelete:clone});
+    assert.equal(url, '/api/voice/speak');
+    const body=JSON.parse(options.body);
+    requests.push(body);
+    if (body.revision==='old-voice')
+      return Response.json({error:'Your voice selection changed.'},{status:409});
+    return new Response('sample',{headers:{'Content-Type':'audio/mpeg'}});
   });
-  const ui=bindCloudVoice({setCloudReady:(...args)=>changes.push(args)});
-  assert.equal(requests.length,0);
-  await ui.refresh();
-  el('clone-sample').files=[new File([Uint8Array.of(1)],'consented.wav')]; el('clone-name').value='My voice';
-  el('create-clone').onclick(); assert.equal(requests.length,1);
-  el('clone-consent').checked=true; el('create-clone').onclick(); await settled();
-  assert.equal(requests[1].options.body.get('consent'),'true');
-  assert.equal(requests[1].options.body.get('sample').name,'consented.wav');
-  assert.equal(el('verify-cloud').hidden,false); assert.equal(changes.at(-1)[0],false);
-  el('delete-clone').onclick(); assert.equal(requests.length,2);
-  el('delete-clone').onclick(); await settled();
-  assert.equal(requests.at(-1).options.method,'DELETE');
-  assert.equal(el('verify-cloud').hidden,true);
+  await assert.rejects(requestCloudAudio('Preview',undefined,{revision:'old-voice'}),/selection changed/);
+  await requestCloudAudio('Preview',undefined,{revision:'new-voice'});
+  await requestCloudAudio('Live phrase',undefined,{revision:'new-voice',confirmedOnly:true});
+  await requestCloudAudio('Sentence');
+  assert.deepEqual(requests,[{text:'Preview',revision:'old-voice'}, {text:'Preview',revision:'new-voice'},
+    {text:'Live phrase',revision:'new-voice',confirmedOnly:true},{text:'Sentence',selectedOnly:true}]);
 });
 
 test('remembered reference is a bounded mono WAV with leading silence and original file metadata removed',async t=>{

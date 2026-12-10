@@ -180,8 +180,11 @@ function trainingPanel(){
     (!persistent && !calibrationSamples.length?" · this tab only":"")+(calibrationError?" · "+calibrationError:"");
   el("training-state").textContent=learnEnabled()?"On":"Off";
 }
+function defaultLearningEnabled(){
+  return calibrationMode==="calibrated" || calibrationSamples.filter(s=>s.id.startsWith("personal-")).length>=2;
+}
 function loadLearningPreference(){
-  let enabled=calibrationMode==="calibrated";
+  let enabled=defaultLearningEnabled();
   try{const pref=localStorage.getItem(prefKey);if(pref!==null)enabled=pref==="true";}catch{}
   el("learn-opt").checked=enabled;
 }
@@ -236,8 +239,10 @@ async function refreshCalibration(){
   try{
     const {samples,account:owner}=await accountExamples();
     if(request!==calibrationRequest)return;
+    const previousDefault=defaultLearningEnabled();
     learner.setCalibration(samples);calibrationSamples=samples;calibrationError="";
-    if(owner.mode!==calibrationMode){calibrationMode=owner.mode;loadLearningPreference();}
+    calibrationMode=owner.mode;
+    if(previousDefault!==defaultLearningEnabled())loadLearningPreference();
   }catch{
     if(request!==calibrationRequest)return;
     learner.setCalibration([]);calibrationSamples=[];calibrationError="Couldn’t load account examples";

@@ -103,32 +103,39 @@ def exercise(url):
             page.goto(url + "/onboarding.html")
             owner = auth(page, "Reader A", register=True)
             steps = page.evaluate("import('/onboarding-plan.js').then(m=>m.ONBOARDING_STEPS)")
+            total = len(steps)
+            phrases = len({s["text"] for s in steps})
+            all_examples = f"{total} examples · {phrases} phrases"
+            one_removed = f"{total - 1} examples · {phrases} phrases"
             for step in steps:
-                kind, label, trial = step["id"].split("-")
                 api(page, "calibration", owner, {"confirmed": True, "stepId": step["id"],
-                    "signature": signature(kind + label, int(trial))})
-            held = signature("phrase1", 3)
-            hello = steps[0]["text"]
+                    "signature": signature(step["text"], step["round"])})
+            hello = "Hello"
+            held = signature(hello, 3)
+            water = signature("Water", 3)
             paragraph = next(s["text"] for s in steps if s["kind"] == "paragraph")
 
             api(page, "logout", owner)
             assert auth(page, "Reader A") == owner
-            enter_live(page, url, "18 examples · 9 phrases")
+            enter_live(page, url, all_examples)
             expect(page.locator("#learn-opt")).to_be_checked()
             check_blank_recovery(page, held, hello)
-            enter_live(page, url, "18 examples · 9 phrases")
+            enter_live(page, url, all_examples)
             read(page, held, hello)
-            read(page, signature("paragraph1", 3), paragraph)
+            read(page, signature(paragraph, 3), paragraph)
+            for word in ["Yes", "No", "Please", "Thanks"]:
+                read(page, signature(word, 3), word)
             expect(page.locator("#aud-final")).to_have_text("Waiting for captions.")
             assert not page.evaluate("localStorage.getItem(rentakStorageKey('silent-speech.live.examples.v1'))")
             other = ctx.new_page()
-            enter_live(other, url, "18 examples · 9 phrases")
+            enter_live(other, url, all_examples)
             read(other, held, hello)
             page.locator("#learn-opt").uncheck()
             expect(other.locator("#learn-opt")).not_to_be_checked()
             expect(other.locator("#caption")).to_have_text("OTHER VISUAL WORDS")
-            enter_live(page, url, "18 examples · 9 phrases")
+            enter_live(page, url, all_examples)
             expect(page.locator("#learn-opt")).not_to_be_checked()
+            assert not page.evaluate("s=>testBlank(s)", water)
             read(page, held, "OTHER VISUAL WORDS")
             other.close()
 
@@ -142,18 +149,18 @@ def exercise(url):
             read(page, held, "OTHER VISUAL WORDS")
             api(page, "logout", second)
             assert auth(page, "Reader A") == owner
-            enter_live(page, url, "18 examples · 9 phrases")
+            enter_live(page, url, all_examples)
             expect(page.locator("#learn-opt")).not_to_be_checked()
             page.locator("#learn-opt").check()
             read(page, held, hello)
             other = ctx.new_page()
-            enter_live(other, url, "18 examples · 9 phrases")
+            enter_live(other, url, all_examples)
             read(other, held, hello)
 
             page.locator("#manage").click()
             page.locator("#stored li").filter(has=page.get_by_text(hello, exact=True)).first.get_by_text("Remove").click()
             for tab in (page, other):
-                expect(tab.locator("#training-count")).to_have_text("17 examples · 9 phrases")
+                expect(tab.locator("#training-count")).to_have_text(one_removed)
                 expect(tab.locator("#caption")).to_have_text("OTHER VISUAL WORDS")
             page.locator("#examples .close").click()
             read(other, held, "OTHER VISUAL WORDS")
@@ -162,10 +169,10 @@ def exercise(url):
             page.locator("#revision").fill("My new wording")
             page.locator("#save-example").check()
             page.locator("#apply").click()
-            expect(other.locator("#training-count")).to_have_text("18 examples · 10 phrases")
+            expect(other.locator("#training-count")).to_have_text(f"{total} examples · {phrases+1} phrases")
             other.locator("#manage").click()
             other.locator("#stored li").filter(has_text="My new wording").get_by_text("Remove").click()
-            expect(page.locator("#training-count")).to_have_text("17 examples · 9 phrases")
+            expect(page.locator("#training-count")).to_have_text(one_removed)
             other.locator("#erase").click()
             other.locator("#erase").click()
             for tab in (page, other):

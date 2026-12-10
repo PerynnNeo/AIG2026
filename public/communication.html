@@ -393,7 +393,7 @@ function reviewView(){
       <div class="actions">${button("speak-out","Speak","primary","speaker")}${button("show-only","Show silently","secondary","expand")}</div>
       <div class="link-row">${m.slots?.length?linkButton("adjust","Adjust details","tune"):""}${linkButton("edit-message","Edit wording","pen")}${linkButton("nav","Choose another","book",{to:"book"})}</div></section>
       <section class="card"><h2>Message details</h2><div class="notice">${esc(languages[m.lang]||"English")} playback</div><p class="helper">Show silently opens a large message for the person with you.</p>
-      ${!loan && m.lang==="en-SG"?`<details><summary>ElevenLabs voice</summary><p class="helper">Send this wording to ElevenLabs using the voice chosen in <a href="live.html#voice-setup">Voice &amp; call setup</a>. Playback uses account credits.</p>${button("cloud-out","Speak with ElevenLabs","secondary","speaker")}</details>`:""}</section></div>`;
+      ${!loan && m.lang==="en-SG"?`<details><summary>ElevenLabs voice</summary><p class="helper">Send this wording to ElevenLabs using the voice chosen in <a href="voice-setup.html">Voice setup</a>. Playback uses account credits.</p>${button("cloud-out","Speak with ElevenLabs","secondary","speaker")}</details>`:""}</section></div>`;
 }
 function repairView() {
   const ambiguous=state.inputCase==="uncertain"&&state.candidates.length>0;

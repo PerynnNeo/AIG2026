@@ -1,0 +1,11 @@
+#personal {max-width:29rem;margin:auto}
+#personal-title {font-size:clamp(2rem,5vw,3rem)}
+#personal-form .field-help:empty,#personal-result:empty {display:none}
+#personal-form .primary {background:#142e55;border-radius:999px}
+#personal-back,#personal-change {margin-top:10px}
+#personal-trial {max-width:19rem;margin:14px auto 0;text-align:left}
+#personal-trial select {margin-bottom:0}
+#personal-result {max-width:36ch;margin:10px auto 0;font-size:1rem;line-height:1.4;overflow-wrap:anywhere}
+#personal-next {display:flex;align-items:center;justify-content:center;gap:8px 16px;flex-wrap:wrap}
+.setup-page #personal-form input[readonly] {background:#f6f8fd;color:#233650}
+#practice:has(#personal-next:not([hidden])) #reading-text {overflow-wrap:anywhere}

@@ -1,8 +1,18 @@
 import {accountHeaders} from './account-api.js';
-export async function requestCloudAudio(text, signal) {
-  // The speech endpoint checks the current account and voice on every request.
+export async function requestVoiceProfile(path = 'status', options = {}) {
+  const response = await fetch('/api/voice/' + path, {
+    ...options, headers:accountHeaders(options.headers), credentials:'same-origin', cache:'no-store'
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw Error(data?.error || 'Could not reach the Rentak voice server.');
+  return data;
+}
+
+export async function requestCloudAudio(text, signal, selection = {selectedOnly:true}) {
+  // The server checks the account and selected voice before forwarding each speech request.
   const response = await fetch("/api/voice/speak", {
-    method:"POST", headers:accountHeaders({"Content-Type":"application/json"}), body:JSON.stringify({text}), signal
+    method:"POST", headers:accountHeaders({"Content-Type":"application/json"}),
+    body:JSON.stringify({text, ...selection}), signal
   });
   if (!response.ok) {
     const failure = await response.json().catch(() => ({}));

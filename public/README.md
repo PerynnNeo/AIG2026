@@ -1,16 +1,16 @@
 # Rentak setup and user guide
 
-From the AIG2026 folder, run `npm start` with Node.js 22.13 or newer. Open http://127.0.0.1:3000 in desktop Chrome or Edge. Create a username and password on this computer or sign in to your existing account.
+From the AIG2026 folder, run `npm start` with Node.js 22.13 or newer. Open http://127.0.0.1:3000 in desktop Chrome or Edge. Sign up, log in, or choose **Continue as guest** for a temporary session.
 
 ## Set up your reader
 
-Set aside about five minutes. After allowing camera access, silently mouth the displayed words, finish the take, then confirm or retry it. You’ll do two rounds of two words and four everyday phrases, followed by two rounds of a paragraph with one sentence highlighted at a time. The reader saves each confirmed take as a numerical movement pattern with its words. It discards the camera frames and uses no microphone. Live compares future phrases with these examples. You can pause between readings, sign out and resume later.
+After allowing camera access, silently mouth the displayed words, finish the take, then confirm or retry it. You’ll do two rounds of six words and four everyday phrases, followed by two rounds of a paragraph with one sentence highlighted at a time. The reader saves each confirmed take as a numerical movement pattern with its words. It discards the camera frames and uses no microphone. Live compares future phrases with these examples. You can pause between readings, sign out and resume later.
 
-Choose **Use typing instead** to start with a keyboard. To return to camera setup or clear your readings, open **My account** in Live. Confirmed onboarding readings stay with the account on this computer. Use the same browser profile and app address to retain browser-saved cues, remembered voice recordings and local preferences.
+Choose **Teach your own phrase** to save two examples and try a fresh take, or **Use typing instead** to start with a keyboard. After practice you can continue to voice setup or open Live. To return to camera setup or clear your readings, open **My account** in Live. Confirmed onboarding readings stay with the account on this computer. Use the same browser profile and app address to retain remembered voice recordings and local preferences.
 
 ## Use a laptop webcam on your PC
 
-On the laptop, open the Laptop-Webcam-Stream helper, choose **1** in **Start-Camera.cmd**, and keep it running on the same private network. On the PC, look at the **Camera** selector in Rentak. If it shows **Laptop webcam**, choose **Test camera** in Live to check the feed. Otherwise, expand **Connect laptop webcam**, paste the helper’s full link and select **Use laptop webcam**. The link also works during first-time camera setup. Rentak reuses the selected laptop feed for Live, rehearsal and word cues.
+On the laptop, open the Laptop-Webcam-Stream helper, choose **1** in **Start-Camera.cmd**, and keep it running on the same private network. On the PC, look at the **Camera** selector in Rentak. If it shows **Laptop webcam**, choose **Test camera** in Live to check the feed. Otherwise, expand **Connect laptop webcam**, paste the helper’s full link and select **Use laptop webcam**. The link also works during first-time camera setup. Live and camera practice use the same saved feed.
 
 If the laptop helper restarts, replace the link in **Connect laptop webcam**. Close any other viewer before you start a Rentak session.
 
@@ -20,7 +20,7 @@ Both speech modes use your saved voice or **Captions only** when you choose **St
 
 Open **Voice & call setup** on the Live screen. **Local personal voice** uses a permitted 5–10 second recording with the local Chatterbox model. **Installed device voice** uses a voice present on this computer. **ElevenLabs** uses your account credits and sends the selected recording on clone creation and released text on synthesis. Private continuation suggestions stay on the laptop.
 
-For ElevenLabs, enter the API key in the AIG2026 project’s `.env` file as `ELEVENLABS_API_KEY` and choose **Check status**. Restart the server if replacing an existing key. An optional `ELEVENLABS_VOICE_ID` gives the first local account access to a voice the server owner already has. Otherwise choose **Create cloud voice** in setup using a permitted recording. A clean minute or more from one speaker is recommended for ElevenLabs instant cloning. If verification is required, complete it with the provider and check status again. **Delete cloud clone** deletes the clone created by your Rentak account. **Disconnect** switches away from cloud playback.
+For ElevenLabs, set `ELEVENLABS_API_KEY` in the project’s `.env` file. Restart the server if replacing an existing key. Open [Voice setup](voice-setup.html) after onboarding or from Live. Upload a permitted recording, create a clone, and play the sample before confirming. A clean minute or more from one speaker is recommended. If verification is required, complete it with the provider, check status, and generate the preview. **Continue with default voice** selects your device’s built-in speech. The voice you confirm is preselected in Live when you enable speech. An optional `ELEVENLABS_VOICE_ID` gives the first local account access to a voice the server owner already has.
 
 ## Predictive speech and replay
 
@@ -46,43 +46,17 @@ For an in-person talk, choose the room speakers and open **Room captions**. For 
 
 Choose **Fix one word** to correct a misreading or **Correct or teach** to edit the entire phrase while capture continues. Select **Teach this confirmed phrase** to pair the intended words with a compact description of your mouth movement. Two distinct matching takes of the same phrase can support a later personal reading, including when the general reader finds no words. With personalization enabled, Continuous speech can voice that match automatically. Saving a new example still requires your choice. **Manage examples** supports removing individual examples and resetting the local model. The base neural sentence reader stays fixed.
 
-The live dashboard shows camera frame rate, usable face-tracking coverage, mouth motion, capture-end to committed caption, and capture-end to start of local voice playback. Per-word timings and emission scores appear in **Recognition evidence**. A numeric test of the general reader can be run without activating the camera in **Rehearsal**. To evaluate human performance, use genuinely silent takes on new sentences with several speakers. Log corrections, missed captures, words held for review, and median and 95th-percentile latency on the actual presentation laptop. Keep the reference sentences out of the reader.
+The live dashboard shows camera frame rate, usable face-tracking coverage, mouth motion, capture-end to committed caption, and capture-end to start of local voice playback. Per-word timings and emission scores appear in **Recognition evidence**. Under **Replay and measure a turn**, you can run a muted clip through the Live reader without opening your camera. To evaluate human performance, use genuinely silent takes on new sentences with several speakers. Log corrections, missed captures, words held for review, and median and 95th-percentile latency on the actual presentation laptop. Keep the reference sentences out of the reader.
 
-## Rehearse a single sentence
+## Models and processing
 
-1. Open **Rehearsal** and click **Prepare sentence reader** on a network that can reach jsDelivr, Google model storage and Hugging Face downloads. The visual-only English Auto-AVSR reader is about 203 MB, plus the tracker and runtimes. Model weights download from the publishers. Internet access is needed on the first visit and if cached assets expire.
-2. Choose **Start camera** and **Record a sentence**. Wait for the recording indicator, face the camera with your mouth visible, silently mouth one English sentence and choose **Stop & transcribe**. Capture stops automatically at 12 seconds. Alternatively, **Choose video** opens a short local MP4 or WebM, played silently. This mode does not need cue enrollment.
-3. Inspect **Reader's original**, edit **Your message** and check the five mouth crops, actual frame rate, face tracking coverage, inference time and CTC word emissions. The percentages beside words are means of peak subword scores. **Score this take** calculates word error rate from the original prediction and the intended sentence you supply after recognition. It ignores case and terminal punctuation.
-4. For a personal voice, select the permission checkbox and choose a local recording of yourself or someone who agreed. Use 5–10 seconds of clear English speech from one person, for example an earlier voice note. Click **Speak in my voice**. The first Chatterbox download is about 1.5 GB and can take several minutes. A compatible GPU accelerates voice generation. The audio player lets you replay and save the generated WAV. **Use device voice** explicitly selects an installed system voice. It works without a reference where supported.
-5. Run the rehearsal on the laptop used for the presentation. Warm both models, then test fresh sentences mouthed in silence by several consenting people. Record original word errors, failed captures, correction time and time from the end of the sentence to playback. Keep individual recordings and identity details private unless participants have agreed to their use.
-
-The local personal voice and lip reader process video, text and audio on the device. Selecting ElevenLabs sends the text chosen for playback to its service. Removing the voice clears the selected audio and its cached speaker conditioning. Refreshing closes the personal sentence session. The browser may cache public model assets. Research use of the lip-reading checkpoint is subject to its original non-commercial terms. Commercial use requires appropriate rights or a separately licensed reader.
+The local personal voice and lip reader process video, text and audio on the PC. Selecting ElevenLabs sends the approved recording for cloning and the selected text for speech. The browser may cache public model assets. Research use of the lip-reading checkpoint is subject to its original non-commercial terms. Commercial use requires appropriate rights or a separately licensed reader.
 
 Model and method references
 
 - [Visual-only sentence model, input specification, evaluation and licence](https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx).
 - [Auto-AVSR preprocessing and original authors](https://github.com/mpc001/auto_avsr).
 - [Resemble AI's browser voice-cloning implementation](https://github.com/resemble-ai/transformersjs-chatterbox-demo) and [Chatterbox ONNX weights](https://huggingface.co/onnx-community/chatterbox-ONNX).
-
-## Try a real silent cue
-
-1. Open **Teach cues**. Choose **Face landmarks** or **Guided mouth crop**, then **Start camera**. Only video permission is requested. In crop mode, fit the box tightly around the mouth by tapping the preview or using the position and size sliders.
-2. Enrol three usable silent takes of at least two different words. Repetition is a minimum for running the baseline. Use more examples from different sessions during development. Hold still first, mouth the word when prompted, then relax. Sticky notes or an unrelated moving object in the manual crop can affect recognition.
-3. Open **Recognize**, select **My camera**, and capture one cue. Inspect the time curves, closest words, absolute distance limit and runner-up margin. Review a matched cue or pick a candidate after an ambiguous result. The separate message review offers text editing, large display and speech. Speech requires an explicit user action.
-4. Open **Blind test** for a randomized, held-out run. Targets never enter prediction. Results include untrained words, still trials, a confusion matrix, denominators and processing time. Download the CSV or copy it from the screen. Two takes per known word are an in-app smoke test. The **How it works** page describes a larger multi-session evaluation.
-5. A personal browser profile stores only numerical reference traces and test logs. Use **Teach cues → Clear device data** before changing participant on a shared browser, after exporting any permitted test results. Phrasebook data can be managed separately. The old loan-handset flow only opens its own temporary phrasebook.
-
-## Code map
-
-- `camera.js` requests video and measures a time series. The mesh projects four features into eye-aligned axes and eye-span units. The independent crop mode uses luminance quantiles and weighted moments of the dark region. Both reject some unusable inputs. The crop does not identify a face.
-- `engine.js` contains time normalization, neutral subtraction, quality checks, constrained dynamic time warping and per-cue thresholds. Distances are model units. The relative gap is (second distance minus first distance) divided by the second. Fixed initial thresholds need tuning on a development set separate from the final test.
-- `lab.js` handles local enrollment, consent, freezing test references, scoring, export and navigation.
-- `screens.js` draws trace overlays and displays the four raw features and decision evidence.
-- `examples.js` produces synthetic inputs for inspecting the algorithm without a camera. Example distances and decisions never count towards human accuracy.
-- `communication.html` is the personal phrasebook, message review and partner display. `index.html` includes the research notes and next-stage plan.
-
-Sentence studio uses MediaPipe's short-range face detector, a mean-face alignment template, a quantized Auto-AVSR encoder with a CTC head, and Resemble AI's reference-conditioned English Chatterbox. The separate word-cue tool uses Google MediaPipe Tasks Vision 0.10.20 and Face Landmarker asset revision 1, or its guided crop. The wearable remains a future input.
-
 
 ## Wearable cue study
 

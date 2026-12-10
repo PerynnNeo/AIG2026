@@ -2,11 +2,33 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {blankReadingEvidence,endpointFrames,createWindowDecoder,needsRivals,makeLiveWorkerPool,wholeClipChoices,timeVisualWindow,joinWindows} from "../public/live-vision.js";
 import {mouthEvidence,windowQuality,sampledCrops} from "../public/live-mouth.js";
-import {validSignature} from "../public/live-learning.js";
+import {syntheticMouthFrames} from "./fixtures/mouth-frames.mjs";
+import {calibrationFromFrames} from "../public/onboarding-capture.js";
+import {createPersonalizer,validSignature} from "../public/live-learning.js";
 import {handleReaderMessage} from "../public/sentence-worker.js";
 import {decodeCTC,FPS,SIDE,VOCAB} from "../public/sentence-signal.js";
 
 const frames=n=>Array.from({length:n},(_,i)=>({t:i/25}));
+test("a clean isolated blank decode can suggest a calibrated word; interrupted and unclear takes cannot",()=>{
+  const learner=createPersonalizer({storage:null});
+  const job={kind:"final",reason:"pause",standalone:true,frames:syntheticMouthFrames(.05),lastMotion:0.8};
+  const examples=[0,.1].map((phase,i)=>({id:"water-"+i,text:"Water",
+    signature:calibrationFromFrames(syntheticMouthFrames(phase)).signature}));
+  const personalMatch=take=>{
+    const blank=blankReadingEvidence(take,{text:"",words:[]},windowQuality(take.frames));
+    return blank && learner.suggest(blank.signature);
+  };
+  assert.equal(personalMatch(job),null);
+  learner.setCalibration(examples);
+  const fresh=personalMatch(job);
+  assert.equal(fresh.text,"Water");
+  assert.equal(fresh.agreesWithModel,false);
+  assert.equal(fresh.support,2);
+  assert.equal(personalMatch({...job,standalone:false}),null);
+  assert.equal(personalMatch({...job,reason:"tracking loss"}),null);
+  assert.equal(personalMatch({...job,frames:job.frames.map(f=>({...f,detailHold:true}))}),null);
+  assert.equal(personalMatch({...job,frames:job.frames.map(f=>({...f,multi:true}))}),null);
+});
 const result={text:"HELLO",hypotheses:[{text:"HELLO",visualLogScore:-1}]};
 const evaluated=()=>({result,timing:{queueMs:50,modelMs:830,decodeMs:12,reusedDecode:false}});
 

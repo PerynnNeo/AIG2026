@@ -12,7 +12,7 @@ Use Node.js 22.13 or newer, then run the following from this directory. The serv
 npm start
 ```
 
-Open [Rentak](http://127.0.0.1:3000/) and create a local username and password. Returning users can sign in and resume setup or open the app. Use the same browser profile and app address to keep browser-saved phrases, local voice recordings and settings for that account.
+Open [Rentak](http://127.0.0.1:3000/) to sign up, log in or continue as a guest. Guest progress is available until sign-out or session expiry. Returning users can sign in and resume setup or open the app. Use the same browser profile and app address to keep browser-saved phrases, local voice recordings and settings for that account.
 
 ### Use a laptop webcam from your desktop PC
 
@@ -26,9 +26,9 @@ If the picture stutters, **Test camera** samples the laptop feed for three secon
 
 ### First-time reading setup
 
-Allow about five minutes to silently mouth two words and four everyday phrases twice, then read a three-sentence paragraph twice. The full paragraph stays visible while Rentak highlights the sentence to mouth. Start and finish each take at your own pace. Confirm the wording to save it, or retake it. Sign out between takes and your next sign-in resumes at the first unfinished prompt. **Use typing instead** opens a private typed reply without requesting the camera. **My account** in Live lets you return to readings later.
+Guided practice includes 26 readings. Silently mouth six words and four everyday phrases twice, then mouth each sentence of a three-sentence paragraph twice. The full paragraph stays visible while Rentak highlights the sentence to mouth. Start and finish each take at your own pace. Confirm the wording to save it, or retake it. Sign out between takes and your next sign-in resumes at the first unfinished prompt. **Use typing instead** opens a private typed reply without requesting the camera. **My account** in Live lets you return to readings later.
 
-The camera supplies video only. Rentak saves a numerical mouth-movement signature and its prompt in the account database on this computer. Camera frames are discarded. Live uses these confirmed examples to recognize personal phrases. Two distinct, similar takes of the same phrase must support a suggestion. The base English lip-reading network stays fixed. **My account** lets you clear onboarding readings and start over. Personal voice setup is a separate choice.
+The camera supplies video only. Rentak saves a numerical mouth-movement signature and its prompt in the account database on this computer. Camera frames are discarded. Live uses these confirmed examples to recognize personal phrases. Two distinct, similar takes of the same phrase must support a suggestion. The base English lip-reading network stays fixed. **My account** lets you clear onboarding readings and start over. Choose **Teach your own phrase** to save two examples and test a fresh take. After practice, continue to voice setup or skip straight to Live.
 
 Choose **Start live session**, allow camera access, and mouth a sentence in English. **Continuous speech** is the default. Live speaks words as repeated camera readings agree and finishes each phrase automatically. It uses an available installed voice on first use. Choose a personal voice or **Captions only** in **Voice & call setup**. **Fix one word** lets you repair a misreading after it is shared. For a keyboard turn, open **Type a reply**, enter the words and choose **Show caption** or **Speak**.
 
@@ -44,16 +44,17 @@ The local server automatically uses the native reader when installed. With the t
 
 Open **Camera & signal → Reader timing → Prepare reader without camera** to warm the reader. **First private caption** measures from detected mouth movement to the first words on your screen. **Phrase-end delay** measures from the last movement to the completed reading. The timing panel also shows the runtime, inference and queue time. Continuous speech shows private drafts when repeated readings agree or the visual alternatives strongly support the words. Predictive speech shows the first tentative reading on your screen and can suggest a possible next word. Only released words reach room captions and audio.
 
-Live samples the mouth from the original video resolution. The model can still confuse visually similar sounds. If the final reading differs from words already spoken, Continuous speech voices a correction. You can also choose **Fix one word** to repair a misreading or **Correct or teach** to edit the full phrase. For a frequently used greeting, **Use a quick word cue** lets you enrol your own movement and wording in three takes. The guided-crop recognizer works without the sentence model download. [Open quick word cues](http://127.0.0.1:3000/index.html#quick)
+Live samples the mouth from the original video resolution. The model can still confuse visually similar sounds. If the final reading differs from words already spoken, Continuous speech voices a correction. You can also choose **Fix one word** to repair a misreading or **Correct or teach** to edit the full phrase.
 
 ## Enable ElevenLabs
 
 1. Copy `.env.example` to `.env` if you do not have one. Set `ELEVENLABS_API_KEY` to your ElevenLabs key. Only the local Node server reads it. The file and `.rentak/` are ignored by Git and kept outside the static directory.
 2. If you already have a voice you can use in your ElevenLabs account, put its ID in `ELEVENLABS_VOICE_ID`. Otherwise leave that value empty and create a clone in Rentak. Set the key permissions and account plan to support the features you use: speech synthesis, and voice creation/read/deletion for managed clones.
-3. Open **Live session → Voice & call setup → ElevenLabs** and choose **Check status** after saving your first key. Restart the server to change an already configured key or voice ID. Choose a permitted recording and name, give permission to send it, then choose **Create cloud voice**. ElevenLabs recommends at least a minute of clean single-speaker audio for instant cloning. Complete provider verification if requested, then refresh status. [ElevenLabs recording guide](https://elevenlabs.io/docs/eleven-creative/voices/voice-cloning/instant-voice-cloning)
-4. Preview the voice and enable it for Live. The cloud path sends the selected recording on clone creation and the chosen text on synthesis. Requests can consume account credits. The PC processes the camera video locally. Playback is also available for reviewed English messages in Rehearsal and the phrasebook.
+3. After onboarding, choose **Continue to voice setup**. You can also open the [Voice setup page](http://127.0.0.1:3000/voice-setup.html) from **Live → Voice & call setup**. Choose **Check status** after saving your first key. Restart the server to change an already configured key or voice ID.
+4. Choose a permitted recording and name, give permission to upload it, then choose **Create voice and generate preview**. ElevenLabs recommends at least a minute of clean single-speaker audio for instant cloning. Complete provider verification if requested, then check status and generate the preview. [ElevenLabs recording guide](https://elevenlabs.io/docs/eleven-creative/voices/voice-cloning/instant-voice-cloning)
+5. Play the preview and choose **Confirm and continue** to select your clone, or choose **Skip for now** to keep your current voice choice. If you already selected a clone, **Continue with default voice** switches back to your device's built-in speech. Live preselects your confirmed clone. Choose **Enable voice** to have Live speak its released words. The cloud path sends the recording on clone creation and text on synthesis. Requests can consume account credits. Rentak processes camera video on the PC.
 
-Rentak ties each new clone to the signed-in account. **Delete cloud clone** removes that provider resource. **Disconnect** changes the playback choice. The first account created on the laptop can use a voice configured by the server owner. Other accounts can create their own clones. Older anonymous browser examples and voice profiles stay separate from new accounts. A clone created before account setup can be managed in My Voices in ElevenLabs. The server binds to the loopback interface and stores account data under `.rentak/` on this laptop.
+Rentak ties each new clone to the signed-in account. **Continue with default voice** changes the playback choice and keeps the clone available for later. **Delete voice to try another recording** removes the provider resource after confirmation. The first registered account on this computer can also manually select a voice configured by the server owner. Other accounts can create their own clones. Older anonymous browser examples and voice profiles stay separate from new accounts. A clone created before account setup can be managed in My Voices in ElevenLabs. The server binds to the loopback interface and stores account data under `.rentak/` on this laptop.
 
 ## Use without cloud credits
 
@@ -65,12 +66,11 @@ Rentak ties each new clone to the signed-in account. **Delete cloud clone** remo
 
 | Screen | How to use it |
 | --- | --- |
+| Reading setup | Follow the guided prompts or teach a personal phrase, then test it with a fresh take. |
+| Voice setup | Upload a permitted recording, listen to the generated preview and confirm the voice for Live. |
 | Live | Use the video-only reader or type privately. Show a caption or speak it in the selected voice. The camera transcript supports correction and optional teaching. Only released wording reaches public displays. |
 | Call output | Open the call tab, activate its audio, and share that tab with audio in the browser meeting. Check the actual result on a second device. Room projection and floating captions are also available where supported. |
 | Replay and measurements | Replay a muted video through the recognizer at its recorded speed. For listener trials, start timing at the prompt and stop when the listener understands or the attempt ends. Record repairs and the outcome afterward. The export separates input methods and warm-up conditions, counts unsuccessful turns, and reports median and 95th-percentile time for understood turns. |
-| Sentence rehearsal | Record up to 12 seconds or use a muted local file. Compare the original caption, mouth crops, tracking and word error rate. Edit it, synthesize it, and save the generated WAV. |
-| Word cues | Enrol personal mouth movements or run the labelled example mode. Review matches and alternatives, freeze templates for blind tests and export trial results. |
-| Communication | Store and edit personal phrases, adjust order details, type a message, select a language for device voice, or show large text to a partner. |
 | Clinic and handover | Use a temporary starter phrasebook, or a dedicated browser profile for a full borrower session. The handover screen can clear personal data and the borrower’s Rentak-created cloud clone. |
 | Wearable study | Enrol and compare four-channel EMG clips using recorded CSV takes, including held-out sessions and negative movements. This experiment takes acquisition exports and requires separate hardware validation. |
 
@@ -84,10 +84,10 @@ npm test
 
 Unit and local HTTP integration tests use generated fixtures and a mocked ElevenLabs service. Install Python Playwright (`python -m pip install playwright`) and Chromium (`python -m playwright install chromium`) to run the browser checks. The onboarding, Live flow, camera and reader checks launch their own temporary servers by default. For checks targeting an explicitly supplied local server, set `RENTAK_TEST_USERNAME` and `RENTAK_TEST_PASSWORD` to an existing test account that has completed setup.
 
-- `python scripts/verify-onboarding.py` exercises the guided setup against a temporary account database. It covers camera errors, retakes, resuming, all 18 confirmations and the typing path with a controlled capture fixture.
+- `python scripts/verify-onboarding.py` exercises the guided setup against a temporary account database. It covers camera errors, retakes, resuming, all 26 confirmations and the typing path with a controlled capture fixture.
 - `python scripts/verify-account-learning.py` tests whether confirmed samples reach Live, a new sample can trigger the intended private suggestion, and switching accounts or removing a take changes what the reader can suggest. The test uses generated movement patterns.
 
-- `python scripts/verify-flows.py` checks private typing, released audio in a separate call tab, clone consent, WAV export, cue review, observer CSV export, loan isolation and cross-tab handover.
+- `python scripts/verify-flows.py` checks private typing, released audio in a separate call tab, clone consent, preview confirmation, navigation from legacy links, observer CSV export, loan isolation and cross-tab handover.
 - `python scripts/verify-manual.py` uses a simulated reader and voice to check review of uncertain phrases in Predictive speech, alternate-word selection and cancellation of queued speech.
 - `python scripts/verify-voice-start.py` checks hands-free speech from Start, delayed voice availability, captions-only preferences and stopping a session using controlled browser fixtures.
 - `python scripts/verify-camera.py` uses Chromium’s generated webcam to reproduce a driver timeout, verify recovery at native settings, and check that the camera shuts down after the test.

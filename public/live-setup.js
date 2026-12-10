@@ -1,4 +1,4 @@
-import { bindCloudVoice } from './cloud-voice-setup.js';
+import { requestVoiceProfile } from './cloud-audio.js';
 const el = id => document.getElementById(id);
 function referenceStore(mode, action) {
   return new Promise((resolve, reject) => {
@@ -37,7 +37,19 @@ export function bindVoiceSetup(output,{onMute=()=>{}}={}) {
     if(["local","device","cloud","captions"].includes(saved))choice=saved;
   } catch { /* The choice still applies in this tab. */ }
   let sessionActive=false, ownsVoice=false, starting=false, waitingForDevice=false, startVersion=0;
-  const cloud = bindCloudVoice(output, note);
+  let statusCheck, confirmedClone = false;
+  function checkCloud() {
+    if (statusCheck) return statusCheck;
+    statusCheck = requestVoiceProfile('status', {signal:AbortSignal.timeout(5000)}).then(profile => {
+      confirmedClone = profile.source === 'clone' && profile.confirmed === true && Boolean(profile.revision) && profile.ready;
+      output.setCloudReady(confirmedClone || (profile.source === 'configured' && profile.ready), false,
+        confirmedClone ? profile.revision : undefined);
+    }).catch(() => {
+      confirmedClone = false;
+      output.setCloudReady(false);
+    }).finally(() => { statusCheck = undefined; });
+    return statusCheck;
+  }
   function rememberChoice(provider){
     choice=provider;
     try{localStorage.setItem(choiceKey,provider);}catch{ /* Storage can be disabled. */ }
@@ -57,7 +69,6 @@ export function bindVoiceSetup(output,{onMute=()=>{}}={}) {
     el("voice-provider").value = shown;
     el("local-settings").hidden = shown !== "local";
     el("device-settings").hidden = shown !== "device";
-    el("cloud-settings").hidden = shown !== "cloud";
     el("room-route").hidden = !s.audienceOpen;
     el("call-route").textContent = s.audienceOpen ? "Focus Audience tab" : "Open call tab";
     if (s.audienceOpen) route(s.audienceArmed ? "Audience tab connected and ready for audio." : "In the Audience tab, select Enable audio.");
@@ -108,7 +119,7 @@ export function bindVoiceSetup(output,{onMute=()=>{}}={}) {
       if(version===startVersion)onMute();
     }finally{if(version===startVersion){starting=false;render();}}
   }
-  async function startSession(statusCheck){
+  async function startSession(){
     cancelStart(starting);
     sessionActive=true;
     const before=output.getState();
@@ -118,12 +129,11 @@ export function bindVoiceSetup(output,{onMute=()=>{}}={}) {
     try{
       // Begin unlocking audio in the Start button's user gesture. A saved
       // recording, the device voice list or a cloud status may arrive later.
-      await Promise.all([before.audienceOpen?undefined:output.arm(),restoreRecording,loadingReference]);
+      await Promise.all([before.audienceOpen?undefined:output.arm(),restoreRecording,loadingReference,
+        choice==="cloud" ? checkCloud() : !choice ? statusCheck : undefined]);
       if(version!==startVersion)return;
-      const provider=choice || (output.getState().hasReference?"local":"device");
+      const provider=choice || (confirmedClone?"cloud":output.getState().hasReference?"local":"device");
       output.selectProvider(provider);
-      if(provider==="cloud"&&!output.getState().cloudReady)await (statusCheck||cloud.refresh());
-      if(version!==startVersion)return;
       if(!output.getState().providerReady){
         if(provider==="device" && window.speechSynthesis){
           waitingForDevice=true;
@@ -194,16 +204,9 @@ export function bindVoiceSetup(output,{onMute=()=>{}}={}) {
     if(provider==="captions"){output.stop();render();note("Captions only.");return;}
     output.selectProvider(provider);
     if (provider === "device") refreshDevices();
-    const check=provider==="cloud"?cloud.refresh():null;
-    if(sessionActive){void startSession(check);return;}
-    if(check)await check;
+    if(sessionActive){void startSession();return;}
+    if(provider==="cloud")await checkCloud();
     note("Preview the selected voice or enable automatic speech.");
-  };
-  el("cloud-disconnect").onclick = () => {
-    cancelStart(true);rememberChoice("local");
-    output.selectProvider("local");
-    cloud.disconnect();
-    note("Cloud voice disconnected from playback. You can reconnect or delete a personal clone in ElevenLabs settings.");
   };
   el("device-speaker").onchange = event => {
     output.setDeviceVoice(event.target.value);
@@ -285,8 +288,12 @@ export function bindVoiceSetup(output,{onMute=()=>{}}={}) {
     }catch(e){if(token===selection&&picking)note("The saved recording could not be restored. Choose it again.",true);}
     finally{if(token===selection){picking=false;render();}}
   })();
-  if(choice && choice!=="captions")output.selectProvider(choice);
-  if(choice==="cloud")void cloud.refresh();
+  output.selectProvider(choice && choice!=="captions" ? choice : "device");
+  const preference = globalThis.rentakAccount?.id && (!choice || choice==="cloud") ? checkCloud() : null;
+  void Promise.all([restoreRecording, preference]).then(() => {
+    if(!choice && !sessionActive && !activating && !output.getState().enabled)
+      output.selectProvider(confirmedClone ? "cloud" : output.getState().hasReference ? "local" : "device");
+  });
   refreshDevices();
   render();
   if (location.hash === "#voice-setup") open();

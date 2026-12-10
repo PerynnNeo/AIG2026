@@ -33,7 +33,7 @@ export function createLiveOutput({ onStatus, onState, onSpoken, onLatency, onErr
   let closed = false, enabled = false, armed = false;
   let context, bus, bridge, element, source;
   let reference, engine, sample, playing, generating;
-  let provider = 'local', cloudReady = false, deviceVoice = '', utterance;
+  let provider = 'local', cloudReady = false, cloudRevision, deviceVoice = '', utterance;
   let candidate, pendingCandidate;
   const installed = () => (globalThis.speechSynthesis?.getVoices() || []).filter(v => v.localService);
   const selectedDeviceVoice = () => installed().find(v => v.voiceURI === deviceVoice) || installed().find(v => v.lang.startsWith('en')) || installed()[0];
@@ -245,8 +245,9 @@ export function createLiveOutput({ onStatus, onState, onSpoken, onLatency, onErr
     changed();
   }
   function setDeviceVoice(uri) { if (deviceVoice !== uri) resetVoice(); deviceVoice = uri; changed(); }
-  function setCloudReady(ready, clear = false) {
-    if (provider === 'cloud' && (clear || (cloudReady && !ready))) resetVoice();
+  function setCloudReady(ready, clear = false, revision) {
+    if (provider === 'cloud' && (clear || cloudRevision !== revision || (cloudReady && !ready))) resetVoice();
+    cloudRevision = revision;
     cloudReady = Boolean(ready); changed();
   }
   function openAudience() {
@@ -262,9 +263,12 @@ export function createLiveOutput({ onStatus, onState, onSpoken, onLatency, onErr
   function clearReference() {
     ++referenceVersion;
     reference = undefined;
-    sample = undefined;
-    audioCache.clear(); cacheBytes = 0; spoken.clear();
-    stop(); dropEngine();
+    if (provider === 'local') {
+      sample = undefined;
+      audioCache.clear(); cacheBytes = 0; spoken.clear();
+      stop();
+    }
+    dropEngine();
   }
 
   async function setReference(file) {
@@ -358,7 +362,8 @@ export function createLiveOutput({ onStatus, onState, onSpoken, onLatency, onErr
       else if (provider === 'cloud') {
         job.controller = new AbortController();
         job.audioPath = 'generated'; timing(job,'synthesis-start',clock(),{audioPath:job.audioPath});
-        const blob = await requestCloudAudio(job.text, job.controller.signal);
+        const blob = await requestCloudAudio(job.text, job.controller.signal,
+          cloudRevision ? {revision:cloudRevision, confirmedOnly:true} : {configuredOnly:true});
         const decoded = await getAudio().decodeAudioData(await blob.arrayBuffer());
         if (job.cancelled || closed || generating !== job) return;
         job.audio = { samples: decoded.getChannelData(0).slice(), sampleRate: decoded.sampleRate };

@@ -30,22 +30,29 @@ def main():
         errors, spoken = [], []
         page.on("pageerror", lambda error: errors.append(str(error)))
         current = {"configured": True, "source": "none", "ready": False, "requiresVerification": False,
-                   "canDelete": False, "name": ""}
+                   "canDelete": False, "name": "", "confirmed": False, "revision": None}
 
         def voice_route(route):
             operation = route.request.url.rsplit("/", 1)[-1]
             if operation == "clone" and route.request.method == "POST":
                 assert b'name="consent"' in route.request.post_data_buffer
-                current.update(source="clone", name="Test voice", ready=True, canDelete=True)
+                current.update(source="clone", name="Test voice", ready=True, canDelete=True, revision="test-voice")
                 route.fulfill(status=201, json=current)
             elif operation == "clone" and route.request.method == "DELETE":
-                current.update(source="none", name="", ready=False, canDelete=False)
+                current.update(source="none", name="", ready=False, canDelete=False, confirmed=False, revision=None)
+                route.fulfill(json=current)
+            elif operation == "selection":
+                assert route.request.post_data == current["revision"]
+                current.update(confirmed=True)
                 route.fulfill(json=current)
             elif operation == "status":
                 route.fulfill(json=current)
             elif operation == "speak":
                 assert current["ready"]
-                spoken.append(route.request.post_data_json["text"])
+                payload = route.request.post_data_json
+                if payload.get("confirmedOnly"):
+                    assert current["confirmed"] and payload["revision"] == current["revision"]
+                spoken.append(payload["text"])
                 route.fulfill(content_type="audio/wav", body=clip)
             else:
                 raise AssertionError(operation)
@@ -54,6 +61,8 @@ def main():
         page.goto(origin + "/")
         expect(page.get_by_role("heading", name="Live conversation")).to_be_visible()
         page.locator("#setup").click()
+        expect(page.locator("#voice-provider")).to_have_value("device")
+        page.locator("#voice-provider").select_option("local")
         expect(page.locator("#ref")).to_be_disabled()
         page.locator("#voice-consent").check()
         page.locator("#ref").set_input_files({"name":"generated-tone.wav","mimeType":"audio/wav","buffer":example_audio(5)})
@@ -62,25 +71,33 @@ def main():
         expect(page.locator("#voice-note")).to_contain_text("saved in this browser")
         page.reload()
         page.locator("#setup").click()
+        page.locator("#voice-provider").select_option("local")
         expect(page.locator("#remember")).to_be_checked()
         page.locator("#forget").click()
         expect(page.locator("#voice-note")).to_contain_text("removed from this session and this device")
         page.reload()
         page.locator("#speech-mode-predictive").check()
         page.locator("#setup").click()
+        page.locator("#voice-provider").select_option("local")
         expect(page.locator("#remember")).not_to_be_checked()
         expect(page.locator("#ref-info")).to_have_text("No recording selected.")
-        page.locator("#voice-provider").select_option("cloud")
-        expect(page.locator("#cloud-status")).to_contain_text("Connected")
+        page.get_by_role("link", name="Set up or change your cloned voice").click()
+        expect(page.locator("#cloud-status")).to_contain_text("Choose a recording")
         page.locator("#clone-name").fill("Test voice")
         page.locator("#clone-sample").set_input_files({"name":"consented-test.wav","mimeType":"audio/wav","buffer":clip})
         expect(page.locator("#create-clone")).to_be_disabled()
         page.locator("#clone-consent").check()
         page.locator("#create-clone").click()
-        expect(page.locator("#cloud-status")).to_contain_text("Test voice")
-        page.locator("#test-voice").click()
-        expect(page.locator("#test-voice")).to_be_enabled(timeout=15000)
-        assert spoken and spoken[-1] == "This is my personal voice."
+        expect(page.locator("#sample-audio")).to_be_visible()
+        expect(page.locator("#confirm-voice")).to_be_disabled()
+        page.locator("#sample-audio").evaluate("audio => audio.play()")
+        expect(page.locator("#confirm-voice")).to_be_enabled()
+        sample = "Hello, this is what I sound like when I use asecondvoice."
+        assert spoken == [sample] and not current["confirmed"]
+        page.locator("#confirm-voice").click()
+        expect(page.locator("#start")).to_be_visible()
+        page.locator("#setup").click()
+        expect(page.locator("#voice-provider")).to_have_value("cloud")
         page.locator("#settings .close").click()
         with page.expect_popup() as window:
             page.locator("#call-audience").click()
@@ -99,7 +116,7 @@ def main():
         expect(page.locator("#voice-toggle")).to_have_attribute("aria-pressed", "true")
         page.locator("#typed-speak").click()
         expect(page.locator("#history")).to_contain_text("Spoken", timeout=15000)
-        assert spoken == ["This is my personal voice.", reply]
+        assert spoken == [sample, reply]
         expect(page.locator("#history .record")).to_have_count(1)
         expect(page.locator("#history")).to_contain_text("Typed reply")
         page.locator("#typed-words").fill("Could you pass that to Dad?")
@@ -182,8 +199,8 @@ def main():
         assert page.evaluate("key => !!localStorage.getItem(key)", observed_key)
         page.locator("#handover-check").check()
         page.locator("#handover-confirm").click()
-        expect(page.locator("#auth")).to_be_visible()
-        expect(other_tab.locator("#auth")).to_be_visible()
+        expect(page.locator("#welcome")).to_be_visible()
+        expect(other_tab.locator("#welcome")).to_be_visible()
         assert not page.evaluate("key => localStorage.getItem(key)", observed_key)
         assert context.request.get(origin + "/api/account/session").json()["account"] is None
         assert not current["ready"]

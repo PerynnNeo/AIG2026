@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#12382e">
-<title>Rentak · Live conversation</title><link rel="stylesheet" href="live.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#102747">
+<title>Live conversation · asecondvoice</title><link rel="stylesheet" href="live.css">
 <link rel="stylesheet" href="laptop-camera.css">
 <link rel="stylesheet" href="live-workspace.css">
 <link rel="stylesheet" href="live-tools.css">
@@ -43,15 +43,13 @@
 <header class="mast">
   <a class="skip" href="#main">Skip to session</a>
   <div class="rail-top">
-    <a class="brand" href="live.html" aria-label="Rentak home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Rentak</a>
+    <a class="brand" href="live.html" aria-label="asecondvoice home"><img class="brand-ribbon" src="asecondvoice-ribbon.png" width="40" height="19" alt=""><span>asecondvoice</span></a>
     <button id="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-menu"></use></svg>Menu</button>
   </div>
   <div class="rail-links" id="site-navigation">
     <nav aria-label="Main">
       <a aria-current="page" href="live.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-session"></use></svg>Live session</a>
-      <a href="sentence.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-rehearsal"></use></svg>Rehearsal</a>
-      <a href="index.html#teach"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cues"></use></svg>Word cues</a>
-      <a href="communication.html#book"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book"></use></svg>Phrasebook</a>
+      <a href="voice-setup.html?next=%2Flive.html"><svg class="icon" aria-hidden="true"><use href="#i-audio"></use></svg>Voice setup</a>
     </nav>
     <nav class="rail-bottom" aria-label="Help and account">
       <a href="README.md"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-help"></use></svg>Setup guide</a>
@@ -203,7 +201,7 @@
     <span class="tool-status" id="training-state">Off</span>
   </div>
   <label class="check"><input id="learn-opt" type="checkbox" aria-describedby="learning-help">Use my confirmed examples</label>
-  <p class="small" id="learning-help">Choose <strong>Correct or teach</strong> to save a phrase. Two matching takes help Live recognize it again.</p>
+  <p class="small" id="learning-help">Live compares your mouth movements with confirmed setup readings. Use <strong>Correct or teach</strong> to add an example.</p>
   <div class="learning-actions"><p id="training-count" class="readout">0 examples · 0 phrases</p><button class="text" id="manage">Manage examples</button></div>
 </section>
 <details class="panel replay-tools">
@@ -237,7 +235,7 @@
 </main>
 <section id="projector" role="dialog" aria-modal="true" aria-label="Audience view" hidden>
   <div class="aud-top">
-    <span class="room-brand"><span class="room-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Rentak</span>
+    <span class="room-brand"><img class="brand-ribbon" src="asecondvoice-ribbon.png" width="40" height="19" alt="">asecondvoice</span>
     <button id="back" class="room-action">Return to controls</button>
   </div>
   <div class="aud-content"><p id="aud-final" aria-live="polite">Waiting for captions.</p><p id="aud-draft"></p></div>
@@ -251,20 +249,15 @@
 </header>
 <div class="dialog-body">
 <div class="setup-columns"><section class="setup-section" aria-labelledby="voice-source-title"><h3 id="voice-source-title">Your voice</h3><label for="voice-provider">Voice source</label>
-<select id="voice-provider"><option value="local">Personal voice · on this device</option><option value="device">Installed device voice</option><option value="cloud">ElevenLabs · online</option><option value="captions">Captions only</option></select>
+<select id="voice-provider"><option value="device">Installed device voice</option><option value="cloud" id="cloud-option">ElevenLabs · online</option><option value="local">Personal voice · on this device</option><option value="captions">Captions only</option></select>
+<p class="small"><a href="/voice-setup.html?next=%2Flive.html">Set up or change your cloned voice</a></p>
 <div id="local-settings"><p>Choose 5–10 seconds of clear speech from yourself or someone who agreed. An older voice note works. The first personal-voice download is about 1.5 GB.</p>
 <label class="check"><input type="checkbox" id="voice-consent"> I have permission to use this voice.</label>
 <div class="buttons"><label class="file-label">Choose a recording<input type="file" id="ref" accept="audio/*,.wav,.mp3,.m4a" disabled></label><button class="outline" id="forget" hidden>Remove voice</button></div>
 <label class="check"><input type="checkbox" id="remember" disabled> Remember this recording on this device</label>
 <p class="small" id="ref-info">No recording selected.</p></div>
 <div id="device-settings" hidden><label for="device-speaker">Installed voice</label><select id="device-speaker"></select><p class="small">Installed voices play through the system default speaker. Choose a generated voice for shared tab audio.</p></div>
-<div id="cloud-settings" hidden><p class="small">ElevenLabs receives text queued for speech. Private next-word suggestions stay on this device. Preview sends the sample phrase. Choose a configured voice or create a personal clone.</p>
-<p id="cloud-status" class="small" role="status"></p>
-<label for="clone-name">Voice name</label><input id="clone-name" maxlength="64" placeholder="My voice">
-<label for="clone-sample">Clean recording of one speaker · 1–3 minutes</label><input type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.flac" id="clone-sample">
-<label class="check"><input type="checkbox" id="clone-consent"> I have the speaker’s permission to upload this recording and create their voice with ElevenLabs.</label>
-<div class="buttons"><button id="create-clone" class="outline" disabled>Create cloud voice</button><button id="refresh-cloud" class="text">Check status</button><button id="delete-clone" class="text" hidden>Delete cloud clone</button><button id="cloud-disconnect" class="text">Disconnect cloud voice</button></div>
-<p id="verify-cloud" class="small" hidden>Complete verification in <a href="https://elevenlabs.io/app/voice-lab" target="_blank" rel="noopener">your ElevenLabs account</a>, then check status.</p></div>
+
 <div class="buttons"><button class="primary" id="enable" disabled>Enable automatic voice</button><button class="outline" id="test-voice" disabled>Preview on this device</button></div>
 <p id="voice-note" class="small" role="status">Audio plays after a phrase is committed. Drafts can change while you mouth the next words.</p></section>
 <section class="setup-section" aria-labelledby="audio-output-title"><h3 id="audio-output-title">Where audio goes</h3>
