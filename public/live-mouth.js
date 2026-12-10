@@ -4,6 +4,59 @@ import {needsDetailReview} from "./sentence-camera.js";
 export const LONG_GAP = 0.32, MIN_DURATION = 0.65;
 const mean = values => values.reduce((sum,value)=>sum+value,0)/values.length;
 
+const surround = [], lips = [];
+for(let y=13;y<76;y+=4)for(let x=9;x<80;x+=4){
+  const region=x>=17 && x<72 && y>=23 && y<65?lips:surround;
+  region.push(y*SIDE+x);
+}
+// Local averaging dampens sensor noise. Estimate camera drift and exposure
+// on the surrounding face so an opening lip cannot align itself away.
+function area(pixels,i){
+  return (pixels[i]+pixels[i+1]+pixels[i+SIDE]+pixels[i+SIDE+1])/4;
+}
+function restMotion(current,previous){
+  if(!previous)return 0;
+  const reference=surround.map(i=>area(current,i));
+  const n=surround.length,average=mean(reference);
+  const variance=mean(reference.map(value=>(value-average)**2));
+  function fit(dx,dy){
+    const x=Math.floor(dx),y=Math.floor(dy),offset=y*SIDE+x;
+    const u=dx-x,v=dy-y;
+    function previousAt(i){
+      i+=offset;
+      if(!u && !v)return area(previous,i);
+      return (1-v)*((1-u)*area(previous,i)+u*area(previous,i+1))+
+        v*((1-u)*area(previous,i+SIDE)+u*area(previous,i+SIDE+1));
+    }
+    let sum=0,sumSq=0,cross=0;
+    for(let k=0;k<n;k++){
+      const value=previousAt(surround[k]);
+      sum+=value;sumSq+=value*value;cross+=(reference[k]-average)*value;
+    }
+    const prevMean=sum/n,prevVariance=Math.max(0,sumSq/n-prevMean**2),cov=cross/n;
+    const gain=prevVariance>12?Math.max(.75,Math.min(1.33,cov/prevVariance)):1;
+    const offsetLight=average-gain*prevMean;
+    const error=Math.max(0,variance+gain*gain*prevVariance-2*gain*cov);
+    return {dx,dy,error,gain,offsetLight,previousAt};
+  }
+  let best=fit(0,0);
+  for(const step of [1,.5]){
+    const {dx,dy}=best;
+    const radius=step===1?2:1;
+    for(let y=-radius;y<=radius;y++)for(let x=-radius;x<=radius;x++){
+      if((!x && !y) || best.error<.01)continue;
+      const candidate=fit(dx+x*step,dy+y*step);
+      if(candidate.error+.01<best.error)best=candidate;
+    }
+  }
+  let lipChange=0,surroundChange=0;
+  for(const i of lips)lipChange+=Math.abs(area(current,i)-best.gain*best.previousAt(i)-best.offsetLight);
+  for(let k=0;k<n;k++)surroundChange+=Math.abs(reference[k]-best.gain*best.previousAt(surround[k])-best.offsetLight);
+  // The neighbouring cheek and jaw participate in speech too. A full
+  // subtraction can erase quiet articulation when the jaw moves with the lips.
+  return Math.max(0,lipChange/lips.length-0.7*surroundChange/n);
+}
+
 // Compare the mouth centre to its surround to discount lighting and small tracking shifts.
 export function mouthEvidence(pixels,previous){
   let n=0,sum=0,sumSq=0,delta=0,outerDelta=0,outCount=0;
@@ -27,7 +80,7 @@ export function mouthEvidence(pixels,previous){
   const cx=mass?sx/mass:0.5,cy=mass?sy/mass:0.5;
   const xSpread=mass?Math.sqrt(Math.max(0,sxx/mass-cx*cx)):0;
   const ySpread=mass?Math.sqrt(Math.max(0,syy/mass-cy*cy)):0;
-  return {motion,contrast,luminance,v:[motion,contrast,mass/n,xSpread,ySpread,cy]};
+  return {motion,endpointMotion:restMotion(pixels,previous),contrast,luminance,v:[motion,contrast,mass/n,xSpread,ySpread,cy]};
 }
 function pointsForAlignment(points,history){
   history.push(points);if(history.length>5)history.shift();
@@ -66,7 +119,7 @@ export function createMouthSampler(context){
   const history=[];
   function reset(){previous=null;history.length=0;}
   function read(source,w,h,points,landmarks){
-    const sample={cut:null,motion:0,contrast:null,v:null};
+    const sample={cut:null,motion:0,endpointMotion:0,contrast:null,v:null};
     if(!points){reset();return sample;}
     const {pixels,sourceCropWidthPx}=alignedVideoCrop(source,w,h,pointsForAlignment(points,history),landmarks,context);
     sample.sourceCropWidthPx=sourceCropWidthPx;

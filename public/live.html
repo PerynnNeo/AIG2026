@@ -62,8 +62,8 @@
 <details class="small"><summary>About the measurements</summary><p>First private caption measures the time from detected mouth movement to the first words on your screen. These words can change as you continue. Phrase-end delay measures from the last movement to the finished reading. Voice delay measures from the end of the captured interval to audio playback on this device.</p></details></section>
 <section class="panel"><div class="panelhead"><h2>Speech timing</h2></div>
 <label for="phrase-pause">Pause before finishing a phrase</label>
-<select id="phrase-pause"><option value="1.5">1.5 seconds</option><option value="3">3 seconds</option></select>
-<p class="small">Keep mouthing to continue the same phrase, or select <strong>Finish phrase</strong> when you’re done.</p>
+<select id="phrase-pause"><option value="0.75">0.75 seconds</option><option value="1.2" selected>1.2 seconds (default)</option><option value="1.5">1.5 seconds</option><option value="3">3 seconds</option></select>
+<p class="small">Rest your mouth to finish a sentence. Choose a longer pause if you need more time between words. <strong>Finish phrase</strong> ends it immediately.</p>
 <label class="check"><input id="fast-preview" type="checkbox">Show tentative words immediately on my screen</label>
 <label for="predictive-enabled">Speech timing</label><select id="predictive-enabled"><option value="continuous">Continuous speech</option><option value="final">Finished phrases with review</option><option value="manual">Confirm each phrase</option><option value="incremental">Stable words with review</option><option value="predictive">Predictive speech with review (experimental)</option></select>
 <label class="check"><input id="predictive-phrasebook" type="checkbox">Use my saved English phrases for private next-word suggestions</label>

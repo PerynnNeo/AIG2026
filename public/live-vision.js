@@ -8,7 +8,7 @@ import {openWebcam} from "./webcam.js";
 import {startCameraPreview} from "./camera-preview.js";
 
 const CONTEXT = 4.25, OVERLAP = 1.28, PREROLL = 0.38;
-const DEFAULT_PHRASE_PAUSE = 1.5, FIRST_DRAFT = 0.48, DRAFT_INTERVAL = 0.12;
+const DEFAULT_PHRASE_PAUSE = 1.2, FIRST_DRAFT = 0.48, DRAFT_INTERVAL = 0.12;
 const FIRST_LOOK = 0.28;
 const QUEUE_LIMIT = 4;
 const END_CONTEXT = 0.24, STALE_MS = 6000;
@@ -218,7 +218,7 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
   let sourceBase=null,sourceClock=0;
   let pre=[],trace=[],active=null,queue=[],paused=null;
   const mouthSampler=createMouthSampler(mouthContext);
-  let invalidStart=null,invalidReported=false,noise=0.55,nextPhrase=0,pendingWindow=null;
+  let invalidStart=null,invalidReported=false,noise=0.25,nextPhrase=0,pendingWindow=null;
   let outstandingDraft=0,visualStatus="",lastCommitted=-1,lastEmitted=[];
   const time=()=>Math.max(0,(deps.now()-clock)/1000);
   const backlog=()=>queue.length+(request?.kind==="final"?1:0);
@@ -339,8 +339,9 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
   function availableDraft(){
     if(!active||queue.length||processing||request||lifecycle!=="running"||paused)return null;
     const frames=active.frames,last=frames.at(-1);
+    if(!last.cut)return null;
     const quiet=last.t-active.lastMotion;
-    if(quiet>=END_CONTEXT && last.t-frames[0].t>=MIN_DURATION+1/FPS){
+    if(active.restSince!=null && last.t-active.restSince>=END_CONTEXT && last.t-frames[0].t>=MIN_DURATION+1/FPS){
       if(active.endpointFor===active.lastMotion)return null;
       active.endpointFor=active.lastMotion;
       return {kind:"endpoint",id:active.id,frames:endpointFrames(frames.slice(),active.lastMotion),lastMotion:active.lastMotion,token:outstandingDraft};
@@ -488,7 +489,7 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
     job.timing=timing;
     if(job.kind==="final"){readFinal(job,result,q);return;}
     if(job.token!==outstandingDraft || !active || job.id!==active.id || lifecycle!=="running")return;
-    if(job.kind==="endpoint" && job.lastMotion!==active.lastMotion)return;
+    if(job.kind==="endpoint" && (job.lastMotion!==active.lastMotion || active.restSince==null))return;
     const start=job.frames[0].t,end=job.frames.at(-1).t;
     const words=absoluteWords(result,start,end).filter(w=>w.end>lastCommitted+0.001).filter(w=>!lastEmitted.some(old=>sameEvent(old,w)));
     const hypotheses=(result.hypotheses||[]).map(h=>({
@@ -534,12 +535,19 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
   }
 
   function processFrame(f){
-    const t=f.t,gate=Math.max(1.65,Math.min(7.5,noise*2.45+0.25));
-    const moving=Boolean(f.cut && f.motion>=gate);
+    const t=f.t,motion=f.endpointMotion;
+    const gate=Math.max(1,Math.min(3,noise*2.45+0.12));
+    const aboveGate=Boolean(f.cut && motion>=gate);
+    trace.push({t,good:!!f.cut,aboveGate});trace=trace.filter(s=>s.t>=t-1);
+    const recent=trace.slice(-4).filter(s=>s.t>=t-0.21);
+    // A one-frame image disturbance changes the image both going in and coming
+    // out. Look for movement in three nearby frames before restarting the clock.
+    const signals=recent.filter(s=>s.aboveGate);
+    const moving=aboveGate && signals.length>=3 && recent.every(s=>s.good);
     f.moving=moving;
-    if(!active&&!moving&&f.cut)noise=0.98*noise+0.02*Math.min(f.motion,4);
-    trace.push({t,good:!!f.cut,moving});trace=trace.filter(s=>s.t>=t-1);
+    if(!active&&!aboveGate&&f.cut)noise=0.98*noise+0.02*Math.min(motion,4);
     if(!f.cut){
+      if(active)active.restSince=null;
       if(invalidStart===null)invalidStart=t;
       if(t-invalidStart>LONG_GAP && !invalidReported){
         invalidReported=true;
@@ -560,17 +568,24 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
           onDetailHold(active.id);
         }
         active.frames.push(f);
-        if(moving){active.lastMotion=t;active.lastMotionWall=f.wall;}
-        // A confident read of the last word cannot establish that the speaker
-        // has finished. Keep the same turn open through ordinary word pauses.
-        if(t-active.lastMotion>=active.pauseSeconds)seal("pause");
+        if(moving){
+          active.lastMotion=t;active.lastMotionWall=f.wall;active.restSince=null;
+        }else if(f.cut && active.restSince==null){
+          active.restSince=t;
+        }
+        const rest=active.restSince==null?0:t-active.restSince;
+        // If a gesture starts just on the boundary, allow a few frames to
+        // confirm it. An isolated spike can only delay closing by 120 ms.
+        const possibleRestart=rest<active.pauseSeconds+0.12 && signals.some(s=>t-s.t<=0.09);
+        if(rest>=active.pauseSeconds && !possibleRestart)seal("pause");
         else if(moving && t-active.frames[0].t>=CONTEXT)cap();
       }else{
         pre.push(f);pre=pre.filter(s=>s.t>=t-PREROLL);
-        if(moving && trace.slice(-3).filter(s=>s.moving).length>=2){
-          const onset=pre.find(frame=>frame.moving)||f;
-          const pauseSeconds=phrasePause()===3?3:DEFAULT_PHRASE_PAUSE;
-          active={id:"p"+(++nextPhrase),frames:pre.slice(),nextDraft:0,onset:onset.t,onsetWall:onset.wall,lastMotion:t,lastMotionWall:f.wall,pauseSeconds,
+        if(moving){
+          const onset=pre.find(frame=>frame.t>=signals[0].t)||f;
+          const setting=phrasePause();
+          const pauseSeconds=[0.75,1.5,3].includes(setting)?setting:DEFAULT_PHRASE_PAUSE;
+          active={id:"p"+(++nextPhrase),frames:pre.slice(),nextDraft:0,onset:onset.t,onsetWall:onset.wall,lastMotion:t,lastMotionWall:f.wall,restSince:null,pauseSeconds,
             detailHold:pre.some(p=>p.cut&&p.detailHold)};
           onPhraseStart({phraseId:active.id,onsetWall:onset.wall});
           if(active.detailHold)onDetailHold(active.id);
@@ -584,7 +599,8 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
       const elapsed=trace.length>1?trace.at(-1).t-trace[0].t:0;
       onFrame({time:t,duration:t,activeDuration:active?t-active.frames[0].t:0,
         fps:elapsed>0?(trace.length-1)/elapsed:0,tracked:!!f.cut,coverage:trace.filter(x=>x.good).length/trace.length,
-        motion:f.cut?f.motion:null,contrast:f.cut?f.contrast:null,threshold:gate,active:!!active,
+        motion:f.cut?motion:null,contrast:f.cut?f.contrast:null,threshold:gate,active:!!active,
+        resting:active?.restSince!=null && t-active.restSince>=0.35,
         motionRecent:!!active && t-active.lastMotion<0.30,pts:f.pts,w:f.w,h:f.h});
     }
     if(active)pump();
@@ -733,7 +749,7 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
       note("loading","Visual reader ready. Starting capture…",{previewReady:!replay,prepareMs:deps.now()-preparedAt});
       if(replay)await openPreview();
       if(stream.getVideoTracks()[0]?.readyState!=="live")throw Error("The video source disconnected during startup. Select the camera and try again.");
-      clock=deps.now();lastPresented=clock;lastTick=0;lastUI=0;lastMedia=-1;sourceBase=null;noise=0.55;
+      clock=deps.now();lastPresented=clock;lastTick=0;lastUI=0;lastMedia=-1;sourceBase=null;noise=0.25;
       nextPhrase=0;lastCommitted=-1;lastEmitted=[];pendingWindow=null;windowDecoder.clear();decodeCount=0;lastRealtimeFactor=0;active=null;paused=null;
       resetEvidence();visualStatus="";lifecycle="running";
       document.addEventListener("visibilitychange",visibility);video.addEventListener("error",mediaError);

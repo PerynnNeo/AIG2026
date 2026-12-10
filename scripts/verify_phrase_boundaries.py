@@ -42,13 +42,17 @@ self.onmessage=({data})=>{
 """.replace("LABELS", json.dumps(WORDS))
 
 
-def image(code, phase):
+def image(code, phase, rest_noise=False):
     frame = bytearray(88 * 88)
     for y in range(88):
         for x in range(88):
-            moving = code and 17 <= x < 72 and 23 <= y < 65
+            central = 17 <= x < 72 and 23 <= y < 65
+            moving = code and central
             checker = ((x // 4) + (y // 4) + (phase if moving else 0)) % 2
-            frame[y * 88 + x] = 24 * code if y >= 76 and x < 16 else 66 + 108 * checker
+            shade = 66 + 108 * checker
+            if rest_noise and central:
+                shade += 14 if checker else -14
+            frame[y * 88 + x] = 24 * code if y >= 76 and x < 16 else shade
     return frame
 
 
@@ -68,37 +72,63 @@ class FixtureSite(SimpleHTTPRequestHandler):
         pass
 
 
-def exercise(page, origin, gap_frames=23, pause_setting=None):
-    # Pre-roll, introduction with a conversational pause, a turn-ending silence,
-    # and a separate continuous sentence that spans the rolling model window.
-    script = [("", 12), ("HELLO", 12), ("MY", 12), ("", gap_frames), ("NAME", 12), ("IS", 12),
-              ("", 115), ("NICE", 24), ("TO", 28), ("MEET", 28), ("YOU", 28), ("TODAY", 24)]
+def start_replay(page, origin, script, pause_setting=None):
     images = {(word, phase): image(WORDS.index(word), phase) for word in WORDS for phase in (0, 1)}
-    frames = [images[word, i % 2] for word, length in script for i in range(length)]
+    # Switch between two resting textures every 400 ms. Each transition
+    # creates one frame of central motion energy, with no sustained movement.
+    rest = [images["", 0], image(0, 0, rest_noise=True)]
+    untracked = bytes(88 * 88)  # Fails the real crop's contrast and lighting checks.
+    frames = []
+    for word, count in script:
+        for index in range(count):
+            if word is None:
+                frames.append(untracked)
+            elif word == "noisy rest":
+                frames.append(rest[(index // 10) % 2])
+            else:
+                frames.append(images[word, index % 2])
     page.goto(origin + "/live.html")
     if pause_setting:
         page.select_option("#phrase-pause", pause_setting)
     page.evaluate(REPLAY, {"bytes": base64.b64encode(b"".join(frames)).decode(), "count": len(frames)})
     page.click("#start")
     page.wait_for_function("document.querySelector('#capture-state').classList.contains('live')")
+    page.evaluate("bench.clock=performance.now()")
+    return len(frames)
+
+
+def exercise(page, origin, gap_frames=23, pause_setting=None):
+    # Pre-roll, introduction with a conversational pause, a turn-ending silence,
+    # and a separate continuous sentence that spans the rolling model window.
+    script = [("", 12), ("HELLO", 12), ("MY", 12), ("", gap_frames), ("NAME", 12), ("IS", 12),
+              ("noisy rest", 115), ("NICE", 24), ("TO", 28), ("MEET", 28), ("YOU", 28), ("TODAY", 24)]
+    count = start_replay(page, origin, script, pause_setting)
     # The source continues sending static frames during setup. Schedule Finish
     # shortly after the last motion, while auto-end is still waiting for silence.
     page.evaluate("""n=>{
-      bench.clock=performance.now();
-      setTimeout(()=>{bench.finishedByButton=true;document.querySelector('#flush').click();},n*40+120);
-    }""", len(frames))
+      setTimeout(()=>{bench.finishedByButton=true;document.querySelector('#flush').click();},
+        bench.clock+n*40+120-performance.now());
+    }""", count)
     rows = page.locator("#history .line")
     first = "HELLO MY NAME IS"
     second = "NICE TO MEET YOU TODAY"
     # Inspect during the gap, after the old early endpoint would have fired.
     page.wait_for_function("ms=>performance.now()-bench.clock>=ms", arg=(36+gap_frames-4)*40)
-    assert rows.count() == 0, f"Quiet inside the introduction created a transcript entry: {rows.all_text_contents()}"
+    if rows.count():
+        outcomes = page.evaluate('bench.events.filter(e=>e.kind!=="draft")')
+        raise AssertionError(f"Quiet inside the introduction created a transcript entry: {outcomes}")
     assert any(e["kind"] == "draft" and e["text"] == "HELLO MY"
                for e in page.evaluate("bench.events")), "Live did not preview the opening words"
     expect(rows).to_have_text([first], timeout=5600)
+    natural_end = next(e for e in page.evaluate("bench.events") if e["kind"] == "final")
+    rest_start_ms = sum(length for _, length in script[:6]) * 40
+    rest_to_final = (natural_end["ms"] - rest_start_ms) / 1000
+    pause = float(page.locator("#phrase-pause").input_value())
+    assert pause - .16 <= rest_to_final <= pause + .45, f"End after {rest_to_final:.2f}s of rest (setting {pause}s)"
+    assert page.locator("#stop").is_visible(), "Ending a sentence stopped the camera session"
     # The long turn has crossed the model's 4.25 s window and still has
     # movement left. A model window must not count as another saved turn.
-    page.wait_for_function("ms=>performance.now()-bench.clock>=ms", arg=(len(frames)-10)*40)
+    page.wait_for_function("ms=>performance.now()-bench.clock>=ms", arg=(count-10)*40)
     assert rows.all_text_contents() == [first], "A rolling recognition window was saved as a separate phrase"
     page.wait_for_function("bench.finishedByButton===true",timeout=14000)
     expect(rows).to_have_text([second, first], timeout=1000)
@@ -107,8 +137,37 @@ def exercise(page, origin, gap_frames=23, pause_setting=None):
     page.click("#stop")
     expect(page.locator("#start")).to_be_visible()
     expect(rows).to_have_text([second, first])
-    print(f"PASS: {gap_frames / 25:.2f} s pause kept HELLO MY NAME IS together, opening words previewed, "
-          "long silence separated two turns, and Finish saved the long turn once.")
+    print(f"PASS: {gap_frames / 25:.2f} s inside HELLO MY NAME IS stayed together; "
+          f"noisy rest finished it in {rest_to_final:.2f} s. The camera kept listening "
+          "and Finish saved the next long sentence once.")
+
+
+def exercise_tracking(page, origin):
+    # A brief blackout overlaps the automatic end deadline, then the mouth
+    # immediately resumes. A later, sustained blackout is a capture issue.
+    script = [("", 12), ("NICE", 20), ("", 26), (None, 6), ("TO", 14), ("MEET", 16),
+              ("", 58), ("YOU", 25), (None, 24), ("", 30)]
+    start_replay(page, origin, script)
+    rows = page.locator("#history .line")
+    expect(rows).to_have_text(["NICE TO MEET"], timeout=7200)
+    page.wait_for_function("bench.events.some(e=>e.kind==='drop' && e.decision==='tracking')", timeout=6500)
+    expect(rows).to_have_text(["YOU", "NICE TO MEET"])
+    assert page.locator("#stop").is_visible()
+    page.click("#stop")
+    expect(page.locator("#start")).to_be_visible()
+    print("PASS: a 240 ms tracking gap at the end deadline kept NICE TO MEET together. "
+          "Sustained tracking loss was reported as a capture issue.")
+
+
+def exercise_pause_setting(page, origin, pause):
+    start_replay(page, origin, [("", 12), ("HELLO", 24), ("", 65)], str(pause))
+    expect(page.locator("#history .line")).to_have_text(["HELLO"], timeout=5000)
+    final = next(e for e in page.evaluate("bench.events") if e["kind"] == "final")
+    rest_to_final = (final["ms"] - (12 + 24) * 40) / 1000
+    assert pause - .16 <= rest_to_final <= pause + .45, f"Setting {pause}s finished at {rest_to_final:.2f}s"
+    page.click("#stop")
+    expect(page.locator("#start")).to_be_visible()
+    print(f"PASS: the {pause:.2f} s setting finished HELLO after {rest_to_final:.2f} s of rest.")
 
 
 def main():
@@ -129,6 +188,9 @@ def main():
                         origin = f"http://127.0.0.1:{server.server_port}"
                         exercise(browser.new_page(), origin)
                         exercise(browser.new_page(), origin, gap_frames=50, pause_setting="3")
+                        exercise_tracking(browser.new_page(), origin)
+                        for pause in [.75, 1.5]:
+                            exercise_pause_setting(browser.new_page(), origin, pause)
                     finally:
                         browser.close()
             finally:

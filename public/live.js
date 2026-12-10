@@ -479,7 +479,8 @@ function finishPhrase(ev,blankMatch=null){
   traceEvent("reading",{kind:"final",phraseId:ev.phraseId,revision:ev.revision,captureStartMs:r.start*1000,captureEndMs:r.end*1000,availableAtMs:ev.readyAt,
     ...ev.timing,minSourceCropWidthPx:ev.minSourceCropWidthPx,activeMotionSeconds:ev.activeMotionSeconds,threadCount:ev.runtimeInfo?.threads,
     decodeCount:ev.decodeCount,wordCount:r.words.length,policy,decision:r.held?"review":"final"});
-  el("caption-kind").textContent=r.why;el("delay").textContent=units(ev.latencyMs);showCaption();
+  el("caption-kind").textContent=continuous&&!r.held&&ev.reason==="pause"?"Sentence finished":r.why;
+  el("delay").textContent=units(ev.latencyMs);showCaption();
   el("model-time").textContent=units(ev.timing?.modelMs??ev.inferenceMs);
   el("queue-time").textContent=units(ev.timing?.queueMs);
   appendTranscriptCard(r);
@@ -597,6 +598,10 @@ function drawTrace(value){
 function frame(m){
   predictive.limitMovement(m.tracked&&m.active&&m.motionRecent);
   const now=performance.now();if(now-lastTraceTime<95)return;lastTraceTime=now;
+  if(phase==="running" && m.active){
+    const status=m.resting?"Mouth resting":"Reading live";
+    if(el("capture-state").textContent!==status)el("capture-state").textContent=status;
+  }
   el("cam-empty").hidden=true;el("face-label").hidden=false;el("video-state").textContent="On";
   el("face-label").textContent=m.tracked?"Face tracked":"Looking for one face";
   el("fps").textContent=Number.isFinite(m.fps)?m.fps.toFixed(1)+" fps":"—";

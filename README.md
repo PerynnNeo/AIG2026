@@ -28,7 +28,7 @@ If the browser reports “Timeout starting video source”, use **Live → Camer
 
 ## Slow captions or a misread greeting
 
-Live keeps a phrase open through brief pauses while private captions continue updating. By default, 1.5 seconds without detected mouth movement ends the phrase. Under **Speech timing → Pause before finishing a phrase**, choose **3 seconds** for longer pauses between words. Select **Finish phrase** to save the current phrase sooner.
+Live keeps a sentence open through brief pauses. Rest your mouth in view of the camera for about **1.2 seconds** to finish it, then mouth the next sentence. The status shows **Mouth resting** during the pause and the caption shows **Sentence finished** when continuous mode finalizes the reading. Under **Speech timing → Pause before finishing a phrase**, choose **0.75 seconds** for a quicker ending or **1.5** or **3 seconds** for longer pauses between words. **Finish phrase** ends the current phrase immediately.
 
 The local server automatically uses the native reader when installed. It reuses visual features across overlapping windows and runs the sentence encoder with all the available context on each pass. The browser reader is available on other devices and static sites. [Native reader installation and measurements](scripts/NATIVE_READER.md)
 

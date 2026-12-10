@@ -49,9 +49,15 @@ On the development laptop (Core i7-13700H), we replayed two fixed sets of eight 
 | Native reader, default preview | 0.79 s | 10/16 | 0.65 s |
 | Native reader, immediate tentative preview | 0.60 s | 7/16 | 0.65 s |
 
-These timings used the earlier 0.48–0.64 second end-of-phrase pause. Live now waits for 1.5 seconds of quiet by default so short pauses between words stay inside a single transcript entry. The first private caption still uses the rolling preview. The 3-second setting gives speakers more time to continue, and **Finish phrase** skips the remaining wait.
+These timings used the earlier 0.48–0.64 second end-of-phrase pause. The current default is 1.2 seconds of visible mouth rest. Shorter pauses can stay inside one transcript entry. The first private caption still uses the rolling preview. The 3-second setting gives speakers more time to continue, and **Finish phrase** skips the remaining wait.
 
 The default preview displayed the correct opening word at some point on 11/16 clips. Immediate previews did so on 14/16, including guesses that changed. The first final caption may cover part of a long utterance. For the default preview, run `python scripts/bench_live_captions.py --clips 8` and repeat with `--manifest .rentak/eval/lrs3-confirm/manifest.json`. Add `--immediate` for the tentative preview or `--overlay` with the previous Live source files for a baseline. The Live timing panel measures from detected mouth movement on an actual webcam.
+
+### Sentence endings during visible rest
+
+We paired the 48 recorded mouth crops above and appended 2.6 seconds of rest after each clip. During the appended rest, the last mouth image stayed fixed while alternate frames shifted sideways by one pixel and brightened by two grayscale levels. At 25 fps the previous detector ended 31 of the 48 phrases during that rest. The updated detector ended all 48, with a median of 1.24 seconds from the end of the recorded footage to the phrase boundary. It produced no extra endings inside the unmodified clips. This measures the camera scheduler’s decision. Text recognition and voice playback take additional time.
+
+Inserting another 0.8 seconds of stillness halfway through every clip kept 45 of 48 phrases together. Someone who pauses longer between words can choose the 1.5- or 3-second setting. The browser regression in `scripts/verify_phrase_boundaries.py` also exercises the same capture and transcript flow using labelled synthetic mouth frames, a brief loss of tracking and two successive sentences.
 
 ### Full-face replay and voice
 
