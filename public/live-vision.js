@@ -27,6 +27,20 @@ export function endpointFrames(frames,lastMotion){
   const end=frames.findIndex(f=>f.t>=target);
   return end<0?frames:frames.slice(0,end+1);
 }
+function movementSignature(frames){
+  if(frames.length<2)return null;
+  const sample=sampledCrops(frames);
+  return sample && signatureFromPixels(sample.pixels,sample.count,SIDE);
+}
+// A personal-only reading describes one whole, usable take. A clipped or
+// interrupted window could match just a fragment of what the person mouthed.
+export function matchUntranscribedTake(job,match){
+  if(!match || !job.standalone || !["pause","manual","session end"].includes(job.reason) ||
+    job.frames.some(frame=>frame.detailHold) || !windowQuality(job.frames).ok)return null;
+  const signature=movementSignature(job.frames);
+  const personalMatch=signature && match(signature);
+  return personalMatch ? {signature,personalMatch} : null;
+}
 export function exactDecode(entry,job,alternatives){
   return !!entry && entry.id===job.id && (!alternatives||entry.alternatives) &&
     entry.frames.length===job.frames.length && entry.frames.every((f,i)=>f===job.frames[i]);
@@ -178,7 +192,7 @@ export function createLiveReader(options){
   });
 }
 
-function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=()=>false,
+function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=()=>false,matchUntranscribed,
   phrasePause=()=>DEFAULT_PHRASE_PAUSE,onStatus=()=>{},onFrame=()=>{},onDetailHold=()=>{},
   onDraft=()=>{},onFinal=()=>{},onPhraseEnd=()=>{},onDrop=()=>{}},deps){
   if(!video)throw new TypeError("A video element is required for the live reader.");
@@ -332,18 +346,14 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
     return {kind:"draft",id:active.id,frames:frames.slice(),token:outstandingDraft};
   }
 
-  function commit(words,frames,job,start,end,wall,quality,elapsed,boundaryUncertain,review,privateWords){
+  function commit(words,frames,job,start,end,wall,quality,elapsed,boundaryUncertain,review,privateWords,personalReading){
     if(end<=start)return;
     const clean=words.filter(w=>w.end>start && w.start<end)
       .filter(w=>!lastEmitted.some(old=>sameEvent(old,w) && old.end>w.start))
       .map(w=>({...w,start:Math.max(start,w.start),end:Math.min(end,w.end)}));
-    if(!clean.length)return;
+    if(!clean.length&&!personalReading)return;
     const owned=frames.filter(f=>f.t>=start-1e-5 && f.t<=end+1e-5),good=owned.filter(f=>f.cut);
-    let signature=null;
-    if(good.length>=2 && owned.at(-1).t>owned[0].t){
-      const sampled=sampledCrops(owned);
-      if(sampled && sampled.count>=2)signature=signatureFromPixels(sampled.pixels,sampled.count,SIDE);
-    }
+    const signature=personalReading?.signature??movementSignature(owned);
     const features=good.filter((_,i)=>i%3===0).map(f=>({t:f.t,v:f.v.map(x=>Math.round(x*10000)/10000)}));
     const text=textOf(clean),readyAt=deps.now();
     // Midpoint ownership prevents a private proposal from duplicating a word
@@ -360,7 +370,7 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
     lastEmitted=[...lastEmitted,...clean].filter(w=>w.end>=end-2.0);lastCommitted=Math.max(lastCommitted,end);
     onFinal({text,rawText:clean.map(w=>w.rawText??w.text).join(" "),reviewCandidate,selectionReview:!!reviewCandidate||clean.some(w=>w.selectionReview),
       words:clean,start,end,endedAt:wall,readyAt,latencyMs:Math.max(0,readyAt-wall),
-      inferenceMs:elapsed,signature,features,featureNames:FEATURES,phraseId:job.id,
+      inferenceMs:elapsed,signature,personalMatch:personalReading?.personalMatch,features,featureNames:FEATURES,phraseId:job.id,
       timing,decodeCount,runtimeInfo,onsetWall:job.onsetWall,activeMotionSeconds,staleFinal:resultAgeMs>STALE_MS,
       minSourceCropWidthPx:sourceWidths.length?Math.min(...sourceWidths):null,detailHold:good.some(f=>f.detailHold),
       alternateTexts:job.rawClipText===text?job.alternateTexts||[]:[],
@@ -413,7 +423,11 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
     // Quiet tail supplies model context. Attach an adaptation signature only to frames owned by this entry.
     const end=clamp(Math.max(job.lastMotion,...words.map(w=>w.end),...privateWords.map(w=>w.end),...review.conflicts.map(r=>r.at+0.001)),start,last.t);
     if(words.length)commit(words,frames,job,start,end,job.endpointWall,quality,elapsed,conflict,review,privateWords);
-    else if(end>start+0.15)drop("The visual sentence reader returned no words.",start,end,job.id,"empty");
+    else if(end>start+0.15){
+      const personal=matchUntranscribedTake(job,matchUntranscribed);
+      if(personal)commit([],frames,job,start,end,job.endpointWall,quality,elapsed,conflict,review,[],personal);
+      else drop("The visual sentence reader returned no words.",start,end,job.id,"empty");
+    }
   }
   async function execute(job,token){
     // Retain the only outstanding turn even if the device is slow. Skip an

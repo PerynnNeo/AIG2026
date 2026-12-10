@@ -1,12 +1,14 @@
-import {appDestination} from './app-destination.js';
+import {setupDestination} from './onboarding-destination.js';
 import {requestCloudAudio, requestVoiceProfile} from './cloud-audio.js';
 
 const el = id => document.getElementById(id);
 const audio = el('sample-audio');
 const form = el('clone-form');
-const destination = appDestination(new URLSearchParams(location.search).get('next'), globalThis.rentakAccount?.mode);
-const sampleText = 'Hello, this is what I sound like when I use Rentak.';
+const destination = setupDestination(new URLSearchParams(location.search).get('next'), globalThis.rentakAccount?.mode);
+const sampleText = 'Hello, this is what I sound like when I use asecondvoice.';
 let profile, previewUrl, listened = false, busy = false, deleting = false;
+
+el('continue-without-clone').href = destination;
 
 function message(text, error = false) {
   const status = el('cloud-status');
@@ -27,6 +29,7 @@ function render() {
   el('delete-clone').textContent = deleting ? 'Confirm permanent deletion' : 'Delete voice to try another recording';
   el('delete-clone').disabled = busy || !profile?.configured;
   el('keep-clone').hidden = !deleting;
+  el('use-default').hidden = !profile?.confirmed;
   for (const id of ['refresh-cloud','use-default','generate-preview','keep-clone','clone-consent','clone-sample','clone-name']) el(id).disabled = busy;
 }
 function clearPreview() {
@@ -39,7 +42,7 @@ function clearPreview() {
 function updateProfile(state) {
   if (state.revision !== profile?.revision && previewUrl) clearPreview();
   profile = state;
-  if (!state.configured) message('Online voice cloning is unavailable. You can continue with the default voice.');
+  if (!state.configured) message('Online voice cloning is unavailable. You can skip this step.');
   else if (state.requiresVerification) message('ElevenLabs requires verification for this voice.');
   else if (state.confirmed) message(`${state.name} is your selected voice.`);
   else if (state.source === 'clone') message(`${state.name} has been created and is ready to preview.`);

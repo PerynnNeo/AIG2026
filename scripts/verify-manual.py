@@ -41,6 +41,12 @@ export function createLiveReader(callbacks) {
       coverage:1,endedAt:performance.now(),readyAt:performance.now(),latencyMs:0,
       finalReview:{checked:true,conflicts},...details});
   };
+  window.testBlankFinal=signature=>{
+    const personalMatch=callbacks.matchUntranscribed(signature);
+    if(!personalMatch)return false;
+    window.testFinal("",null,{signature,personalMatch,words:[]});
+    return true;
+  };
   return {async start(){callbacks.onStatus({state:"running"});},stop(){},dispose(){}};
 }"""
 

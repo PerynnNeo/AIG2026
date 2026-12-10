@@ -1,0 +1,29 @@
+#setup-roadmap {
+  width:min(390px,calc(100% - 36px)); max-height:calc(100svh - 36px); overflow:auto;
+  padding:28px; border:1px solid #dfe5ef; border-radius:24px;
+  background:#fff; color:#172d4c; box-shadow:0 16px 74px #10244928;
+}
+#setup-roadmap::backdrop {background:#152a4c55}
+#setup-roadmap h2 {font-size:1.65rem;letter-spacing:-.045em;margin:0}
+#close-roadmap {position:absolute;top:10px;right:10px;width:44px;height:44px;background:transparent;color:#506078;font-size:1.6rem;font-weight:400}
+#roadmap-progress {color:#53637d;margin:6px 0 22px;font-size:.93rem}
+.roadmap-stages {margin:0 0 24px;padding:0;list-style:none}
+.roadmap-stages li {position:relative;padding:0 0 17px 35px;color:#53637d}
+.roadmap-stages li:last-child {padding-bottom:0}
+.roadmap-stages li:not(:last-child)::after {
+  content:"";position:absolute;left:10px;top:21px;bottom:-3px;width:1px;background:#d7dee9;
+}
+.roadmap-stages li::before {
+  content:"";position:absolute;top:2px;left:0;display:grid;place-items:center;
+  width:21px;height:21px;box-sizing:border-box;border-radius:50%;border:1px solid #c4cddc;background:white;
+}
+.roadmap-stages li[aria-current]::before {border:2px solid #345ad6;background:#e9efff;box-shadow:inset 0 0 0 4px white}
+.roadmap-stages li[data-done="true"]::before {content:"\2713";font:700 14px/1 "Segoe UI",sans-serif;color:#fff;background:#3155c8;border-color:#3155c8}
+.roadmap-stages strong,.roadmap-stages span {display:block}
+.roadmap-stages strong {color:#172d4c}
+.roadmap-stages span {font-size:.9rem;line-height:1.4;margin-top:3px}
+.roadmap-stages small {font-size:.75rem;font-weight:500;color:#52637d;margin-left:4px}
+#dismiss-roadmap {border-radius:999px;background:#142e55}
+#roadmap-next {text-align:center}
+#roadmap-voice-link {border-radius:999px;background:#142e55}
+#roadmap-skip {display:inline-flex;align-items:center;min-height:44px;margin-top:3px;color:#344d70}

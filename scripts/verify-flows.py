@@ -92,7 +92,7 @@ def main():
         expect(page.locator("#confirm-voice")).to_be_disabled()
         page.locator("#sample-audio").evaluate("audio => audio.play()")
         expect(page.locator("#confirm-voice")).to_be_enabled()
-        sample = "Hello, this is what I sound like when I use Rentak."
+        sample = "Hello, this is what I sound like when I use asecondvoice."
         assert spoken == [sample] and not current["confirmed"]
         page.locator("#confirm-voice").click()
         expect(page.locator("#start")).to_be_visible()
@@ -199,8 +199,8 @@ def main():
         assert page.evaluate("key => !!localStorage.getItem(key)", observed_key)
         page.locator("#handover-check").check()
         page.locator("#handover-confirm").click()
-        expect(page.locator("#auth")).to_be_visible()
-        expect(other_tab.locator("#auth")).to_be_visible()
+        expect(page.locator("#welcome")).to_be_visible()
+        expect(other_tab.locator("#welcome")).to_be_visible()
         assert not page.evaluate("key => localStorage.getItem(key)", observed_key)
         assert context.request.get(origin + "/api/account/session").json()["account"] is None
         assert not current["ready"]

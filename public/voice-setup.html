@@ -3,59 +3,53 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#12382e">
-  <title>Voice setup · Rentak</title>
+  <meta name="theme-color" content="#f8faff">
+  <title>Your voice · asecondvoice</title>
   <link rel="stylesheet" href="live.css">
   <link rel="stylesheet" href="onboarding.css">
   <link rel="stylesheet" href="voice-setup.css">
-  <script src="account-context.js"></script>
-  <script src="account-scope.js"></script>
+  <script src="/account-context.js"></script>
+  <script src="/account-scope.js"></script>
   <script type="module" src="voice-setup.js"></script>
 </head>
-<body class="setup-page">
-  <a class="skip" href="#main">Skip to setup</a>
-  <header class="mast"><div class="setup-wrap banner">
-    <a class="brand" href="live.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Rentak</a>
-    <nav aria-label="Main"><a href="live.html">Live session</a><a href="onboarding.html?manage=1">My account</a></nav>
-  </div></header>
-  <main id="main" class="setup-wrap voice-setup" tabindex="-1">
-    <div class="setup-grid">
-      <div>
-        <h1>Choose your voice</h1>
-        <p class="lead">Upload an old recording to hear Rentak speak in your voice. You can also use the default synthetic voice and come back to this page later.</p>
-        <button type="button" class="outline" id="use-default">Continue with default voice</button>
-      </div>
-      <section class="setup-card" aria-labelledby="personal-voice-title">
-        <h2 id="personal-voice-title">Create a personal voice</h2>
-        <p id="cloud-status" class="notice" role="status">Checking voice service availability.</p>
-        <form id="clone-form" hidden>
-          <label for="clone-name">Voice name</label>
-          <input id="clone-name" value="My voice" maxlength="80" required>
-          <label for="clone-sample">Voice recording</label>
-          <input id="clone-sample" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm,.flac" aria-describedby="recording-help" required>
-          <p class="field-help" id="recording-help">Choose 1–3 minutes of clear speech from one person, up to 12 MB.</p>
-          <label class="consent"><input type="checkbox" id="clone-consent" required> I have the speaker’s permission to upload this recording to ElevenLabs and clone their voice.</label>
-          <button id="create-clone" type="submit" class="primary" disabled>Create voice and generate preview</button>
-        </form>
-        <div id="clone-actions" hidden>
-          <p id="verify-cloud" hidden>Complete verification in <a href="https://elevenlabs.io/app/voice-lab" target="_blank" rel="noopener">your ElevenLabs account</a>, then check status.</p>
-          <div id="preview" hidden>
-            <p class="preview-words">“Hello, this is what I sound like when I use Rentak.”</p>
-            <audio id="sample-audio" controls preload="metadata" aria-label="Your cloned voice sample" hidden></audio>
-            <p class="field-help" id="listen-instructions" hidden>Play the sample to the end, then confirm if you want to use this voice.</p>
-            <div class="buttons">
-              <button id="generate-preview" type="button" class="outline">Generate voice preview</button>
-              <button id="confirm-voice" type="button" class="primary" disabled>Confirm and continue</button>
-            </div>
-          </div>
-          <div class="setup-alternate">
-            <button id="delete-clone" type="button" class="text">Delete voice to try another recording</button>
-            <button id="keep-clone" type="button" class="text" hidden>Keep this voice</button>
+<body class="setup-page voice-setup">
+  <header><a class="brand" href="onboarding.html?manage=1" aria-label="asecondvoice account"><img src="asecondvoice-ribbon.png" width="30" height="14" alt="">asecondvoice</a></header>
+  <main>
+    <img class="voice-illustration" src="asecondvoice-camera-ribbons.webp" width="144" height="144" alt="">
+    <h1>Your voice</h1>
+    <p>Choose how your captions sound. You can use a recording of your own voice, including an older voice note.</p>
+    <section class="setup-card voice-card" aria-labelledby="personal-voice-title">
+      <h2 id="personal-voice-title">Create a personal voice</h2>
+      <p id="cloud-status" class="notice" role="status">Checking voice service availability.</p>
+      <form id="clone-form" hidden>
+        <label for="clone-name">Voice name</label>
+        <input id="clone-name" value="My voice" maxlength="80" required>
+        <label for="clone-sample">Voice recording</label>
+        <input id="clone-sample" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm,.flac" aria-describedby="recording-help" required>
+        <p class="field-help" id="recording-help">Choose 1–3 minutes of clear speech from one person, up to 12 MB.</p>
+        <label class="consent"><input type="checkbox" id="clone-consent" required> I have the speaker’s permission to upload this recording to ElevenLabs and clone their voice.</label>
+        <button id="create-clone" type="submit" class="primary wide" disabled>Create voice and generate preview</button>
+      </form>
+      <div id="clone-actions" hidden>
+        <p id="verify-cloud" hidden>Complete verification in <a href="https://elevenlabs.io/app/voice-lab" target="_blank" rel="noopener">your ElevenLabs account</a>, then check status.</p>
+        <div id="preview" hidden>
+          <p class="preview-words">“Hello, this is what I sound like when I use asecondvoice.”</p>
+          <audio id="sample-audio" controls preload="metadata" aria-label="Your cloned voice sample" hidden></audio>
+          <p class="field-help" id="listen-instructions" hidden>Play the sample to the end, then confirm if you want to use this voice.</p>
+          <div class="controls">
+            <button id="generate-preview" type="button" class="outline">Generate voice preview</button>
+            <button id="confirm-voice" type="button" class="primary" disabled>Confirm and continue</button>
           </div>
         </div>
-        <button id="refresh-cloud" type="button" class="text">Check status</button>
-      </section>
-    </div>
+        <div class="setup-alternate">
+          <button id="delete-clone" type="button" class="text">Delete voice to try another recording</button>
+          <button id="keep-clone" type="button" class="text" hidden>Keep this voice</button>
+        </div>
+      </div>
+      <button id="refresh-cloud" type="button" class="text">Check status</button>
+    </section>
+    <button id="use-default" type="button" class="outline" hidden>Continue with default voice</button>
+    <a id="continue-without-clone" href="/live.html">Skip for now</a>
   </main>
 </body>
 </html>

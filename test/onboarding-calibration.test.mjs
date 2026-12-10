@@ -1,27 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {calibrationFromFrames} from "../public/onboarding-capture.js";
+import {calibrationFromFrames,createTrackingFeedback} from "../public/onboarding-capture.js";
 import {createPersonalizer,validSignature} from "../public/live-learning.js";
-import {mouthEvidence} from "../public/live-mouth.js";
+import {syntheticMouthFrames as take} from "./fixtures/mouth-frames.mjs";
 import {ONBOARDING_STEPS} from "../public/onboarding-plan.js";
-
-function take(phase=0){
-  let previous=null;
-  return Array.from({length:56},(_,i)=>{
-    const time=i/25;
-    const cut=new Uint8Array(88*88);
-    // Moving dark ellipse on a textured background with small differences
-    // between independent trials.
-    const cx=44+5*Math.sin(5*time+phase),height=10+5*Math.cos(9*time+phase);
-    for(let y=0;y<88;y++)for(let x=0;x<88;x++){
-      const oval=((x-cx)/22)**2+((y-44)/height)**2;
-      cut[y*88+x]=155+12*Math.cos(x/4)-90*Math.exp(-oval*2);
-    }
-    const evidence=mouthEvidence(cut,previous);
-    previous=cut;
-    return {t:time,cut,...evidence};
-  });
-}
 
 test("two confirmed readings seed the same matcher used by Live, including paragraph clauses",()=>{
   const samples=ONBOARDING_STEPS.filter(p=>p.id.startsWith("paragraph-1-")).map((p,i)=>({
@@ -63,4 +45,29 @@ test("static, low-resolution, multiple-face and interrupted takes prompt a retry
   assert.throws(()=>calibrationFromFrames(frames.map((f,i)=>({...f,detailHold:i===3}))),/closer/);
   assert.throws(()=>calibrationFromFrames(frames.map((f,i)=>({...f,multi:i===20}))),/More than one face/);
   assert.throws(()=>calibrationFromFrames(frames.filter((_,i)=>i<20||i>35)),/gap/);
+});
+
+test("framing feedback distinguishes missing mouths, unclear crops and multiple faces on sustained real frames",()=>{
+  const messages=[];
+  const feedback=createTrackingFeedback(message=>messages.push(message));
+  const missing={pts:null,multi:false,sample:{cut:null}};
+  const good={pts:[[1,1]],multi:false,sample:{cut:new Uint8Array(1)}};
+  feedback.observe(missing,0);
+  feedback.observe(good,200);
+  assert.deepEqual(messages,[]);
+  feedback.observe(missing,300);
+  feedback.observe(missing,800);
+  feedback.observe(missing,1000);
+  assert.equal(messages.length,1);
+  assert.match(messages[0],/No mouth detected/);
+  feedback.observe({...missing,multi:true},1100);
+  assert.equal(messages.at(-1),"");
+  feedback.observe({...missing,multi:true},1700);
+  assert.match(messages.at(-1),/One person/);
+  feedback.observe({...good,sample:{cut:null}},1900);
+  feedback.observe({...good,sample:{cut:null}},2400);
+  assert.match(messages.at(-1),/Mouth unclear/);
+  feedback.observe(good,2500);
+  assert.equal(messages.at(-1),"");
+  assert.throws(()=>calibrationFromFrames([0,.1,.2].map(t=>({...missing,t}))),/No mouth detected/);
 });

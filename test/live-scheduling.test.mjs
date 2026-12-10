@@ -1,10 +1,30 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {endpointFrames,createWindowDecoder,needsRivals,makeLiveWorkerPool,wholeClipChoices} from "../public/live-vision.js";
+import {endpointFrames,createWindowDecoder,needsRivals,makeLiveWorkerPool,wholeClipChoices,matchUntranscribedTake} from "../public/live-vision.js";
+import {syntheticMouthFrames} from "./fixtures/mouth-frames.mjs";
+import {calibrationFromFrames} from "../public/onboarding-capture.js";
+import {createPersonalizer} from "../public/live-learning.js";
 import {handleReaderMessage} from "../public/sentence-worker.js";
 import {SIDE,VOCAB} from "../public/sentence-signal.js";
 
 const frames=n=>Array.from({length:n},(_,i)=>({t:i/25}));
+test("a clean isolated blank decode can suggest a calibrated word; interrupted and unclear takes cannot",()=>{
+  const learner=createPersonalizer({storage:null});
+  const job={reason:"pause",standalone:true,frames:syntheticMouthFrames(.05)};
+  const examples=[0,.1].map((phase,i)=>({id:"water-"+i,text:"Water",
+    signature:calibrationFromFrames(syntheticMouthFrames(phase)).signature}));
+  const lookup=signature=>learner.suggest(signature);
+  assert.equal(matchUntranscribedTake(job,lookup),null);
+  learner.setCalibration(examples);
+  const fresh=matchUntranscribedTake(job,lookup);
+  assert.equal(fresh.personalMatch.text,"Water");
+  assert.equal(fresh.personalMatch.agreesWithModel,false);
+  assert.equal(fresh.personalMatch.support,2);
+  assert.equal(matchUntranscribedTake({...job,standalone:false},lookup),null);
+  assert.equal(matchUntranscribedTake({...job,reason:"tracking loss"},lookup),null);
+  assert.equal(matchUntranscribedTake({...job,frames:job.frames.map(f=>({...f,detailHold:true}))},lookup),null);
+  assert.equal(matchUntranscribedTake({...job,frames:job.frames.map(f=>({...f,multi:true}))},lookup),null);
+});
 const result={text:"HELLO",hypotheses:[{text:"HELLO",visualLogScore:-1}]};
 const evaluated=()=>({result,timing:{queueMs:50,modelMs:830,decodeMs:12,reusedDecode:false}});
 

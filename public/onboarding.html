@@ -3,44 +3,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#12382e">
-  <title>Account and reading setup · Rentak</title>
+  <meta name="theme-color" content="#f8faff">
+  <title>Account and reading setup · asecondvoice</title>
   <link rel="stylesheet" href="live.css">
   <link rel="stylesheet" href="onboarding.css">
+  <link rel="stylesheet" href="onboarding-intro.css">
+  <link rel="stylesheet" href="onboarding-roadmap.css">
+  <link rel="stylesheet" href="onboarding-practice.css">
+  <link rel="stylesheet" href="onboarding-personal.css">
   <script type="module" src="onboarding.js"></script>
 </head>
 <body class="setup-page">
   <a class="skip" href="#setup-main">Skip to setup</a>
   <header class="mast">
     <div class="setup-wrap banner">
-      <a class="brand" href="onboarding.html?manage=1" aria-label="Rentak account">
-        <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Rentak
+      <a class="brand" href="onboarding.html?manage=1" aria-label="asecondvoice account">
+        <img src="asecondvoice-ribbon.png" width="36" height="17" alt="">asecondvoice
       </a>
       <div id="identity" class="identity" hidden><span id="signed-user"></span><button type="button" id="sign-out">Sign out</button></div>
     </div>
   </header>
   <main id="setup-main" class="setup-wrap" tabindex="-1">
-    <noscript>Enable JavaScript to create an account and set up Rentak.</noscript>
+    <noscript>Enable JavaScript to create an account and set up asecondvoice.</noscript>
     <p id="network-message" class="notice" role="status">Opening your account…</p>
     <button type="button" id="reload" class="outline" hidden>Try again</button>
 
-    <section id="auth" class="setup-grid" hidden aria-labelledby="welcome-title">
-      <div class="intro-copy">
-        <h1 id="welcome-title" tabindex="-1">Set up Rentak</h1>
-        <p class="lead" id="welcome-description">Give the reader a few examples of how you mouth words. Your account keeps your progress on this computer.</p>
-        <ol class="roadmap" aria-label="Setup steps">
-          <li><strong>Create your account</strong><span>Choose a username and password.</span></li>
-          <li><strong>Practise words and phrases</strong><span>Mouth two words and four everyday phrases twice.</span></li>
-          <li><strong>Read a paragraph</strong><span>Practise connected speech one sentence at a time.</span></li>
-        </ol>
-        <p class="setup-note">Allow about five minutes for the readings. You can pause and come back.</p>
-      </div>
-      <div class="setup-card account-card">
-        <div class="account-mode" role="group" aria-label="Account action">
-          <button type="button" id="switch-register" aria-pressed="true">New account</button>
-          <button type="button" id="switch-login" aria-pressed="false">Sign in</button>
+    <section id="welcome" hidden aria-labelledby="welcome-title">
+      <div class="entry-shell">
+        <header><h1 id="welcome-title" tabindex="-1">asecondvoice</h1>
+          <p>Mouth your words. Let your device speak them aloud.</p>
+        </header>
+        <div class="voice-art" aria-hidden="true">
+          <img class="welcome-logo" src="asecondvoice-ribbon.png" width="720" height="340" alt="">
         </div>
-        <h2 id="auth-title">Create an account</h2>
+        <div class="entry-actions">
+          <h2 class="entry-title">Get started</h2>
+          <button type="button" id="switch-register">Sign up</button>
+          <button type="button" id="switch-login">Log in</button>
+          <button type="button" id="guest" aria-describedby="guest-help">Continue as guest</button>
+          <p id="guest-help" role="status">Guest progress is available in this browser until you sign out or your session expires.</p>
+        </div>
+      </div>
+    </section>
+    <section id="auth" hidden aria-labelledby="auth-title">
+      <aside class="auth-art" aria-hidden="true">
+        <img src="asecondvoice-ribbon.png" width="720" height="340" alt="">
+        <span class="auth-brand">asecondvoice</span>
+        <p>Mouth your words. Let your device speak them aloud.</p>
+      </aside>
+      <div class="auth-fields">
+      <button id="entry-back" type="button" aria-label="Back to welcome">&larr; Back</button>
+      <div class="account-panel">
+        <p class="account-wordmark"><img src="asecondvoice-ribbon.png" width="46" alt="">asecondvoice</p>
+        <h1 id="auth-title" tabindex="-1">Create an account</h1>
+        <p id="auth-description">Save your readings and return to them later.</p>
         <form id="auth-form" method="post" aria-labelledby="auth-title">
           <label for="username">Username</label>
           <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="2" maxlength="32" required>
@@ -50,63 +66,135 @@
           <p id="auth-error" role="alert" class="field-error"></p>
           <button type="submit" class="primary wide" id="auth-submit">Create account</button>
         </form>
+        <button type="button" class="text" id="change-mode">Already have an account? Log in</button>
+      </div>
       </div>
     </section>
 
-    <section id="intro" class="setup-grid" hidden aria-labelledby="intro-title">
-      <div class="intro-copy">
-        <h1 id="intro-title" tabindex="-1">Calibrate your reader</h1>
-        <p id="intro-description" class="lead">Mouth the words on screen at your usual pace. You can retry each take before saving it.</p>
-        <dl class="setup-facts">
-          <div><dt>Short readings</dt><dd>Two words and four phrases, two rounds</dd></div>
-          <div><dt>Paragraph</dt><dd>Three sentences, two rounds</dd></div>
-          <div><dt>Time</dt><dd>About five minutes, at your pace</dd></div>
-        </dl>
+    <section id="intro" hidden aria-labelledby="intro-title">
+      <h1 id="intro-title" tabindex="-1">Camera setup</h1>
+      <div class="intro-preview">
+        <div class="calibration-orb intro-orb" aria-hidden="true"></div>
+        <h2>Your face goes here</h2>
+        <p id="intro-description">When the camera opens, centre your face in the circle.</p>
       </div>
-      <div class="setup-card">
-        <h2>Your camera setup</h2>
-        <p>Sit in steady light with your whole face visible. You can mouth the readings silently.</p>
-        <p>Rentak saves a compact movement pattern with each reading you confirm. Live can use those examples for personal suggestions. The video stays in this tab and your microphone stays off.</p>
-        <label class="consent"><input id="consent" type="checkbox"><span>Use my camera and save the readings I confirm to my Rentak account.</span></label>
-        <button type="button" id="begin-readings" class="primary wide" disabled>Open camera and begin</button>
-        <div class="setup-alternate">
+      <div class="intro-actions">
+        <label class="consent"><input id="consent" type="checkbox"><span>Use my camera and save the readings I choose.</span></label>
+        <button type="button" id="begin-readings" class="primary wide" disabled>Open camera</button>
+        <div class="intro-links">
+          <button type="button" id="teach-personal" class="text">Teach your own phrase</button>
           <button type="button" id="use-typing" class="text">Use typing instead</button>
-          <p class="field-help">Continue without camera setup. You can add reading examples later.</p>
+          <button type="button" id="show-roadmap" class="text" aria-haspopup="dialog">Setup overview</button>
+          <details>
+            <summary>How it works</summary>
+            <p>Mouth each prompt silently at your own pace. You can pause and return to your next reading.</p>
+            <p>Select Start, mouth the prompt, then select Done. Live can use your saved examples to recognise how you mouth familiar phrases.</p>
+            <p>Your microphone stays off. Your account saves a movement pattern for the displayed prompt only when you choose Save reading.</p>
+          </details>
         </div>
       </div>
+    </section>
+
+    <dialog id="setup-roadmap" aria-labelledby="roadmap-title">
+      <button id="close-roadmap" type="button" aria-label="Close setup overview">&times;</button>
+      <h2 id="roadmap-title">Your setup</h2>
+      <p id="roadmap-progress"></p>
+      <ol class="roadmap-stages">
+        <li data-done="true"><strong>Session started</strong></li>
+        <li id="roadmap-phrases"><strong>Words and phrases</strong><span></span></li>
+        <li id="roadmap-paragraph"><strong>Connected speech</strong><span></span></li>
+        <li id="roadmap-voice"><strong>Voice cloning <small>Optional</small></strong><span>After reading practice, you can continue to voice setup.</span></li>
+      </ol>
+      <form method="dialog">
+        <button id="dismiss-roadmap" class="primary wide" autofocus>Continue setup</button>
+        <button id="roadmap-personal" class="text wide" type="submit" value="personal">Teach my own phrase first</button>
+      </form>
+      <div id="roadmap-next" hidden>
+        <a id="roadmap-voice-link" class="button-link primary wide" href="/voice-setup.html">Continue to voice setup</a>
+        <a id="roadmap-skip" href="/live.html">Skip to Live</a>
+      </div>
+    </dialog>
+
+    <section id="personal" hidden aria-labelledby="personal-title">
+      <h1 id="personal-title" tabindex="-1">Teach your own phrase</h1>
+      <p class="lead">Choose a phrase you use often. Save two examples, then try it once more to see if the reader recognises it.</p>
+      <form id="personal-form" class="setup-card">
+        <label for="personal-label">Your phrase</label>
+        <input id="personal-label" type="text" required maxlength="280" autocomplete="off" placeholder="For example, a little more time">
+        <p id="personal-count" class="field-help"></p>
+        <label class="consent"><input type="checkbox" id="personal-consent" required><span>Use my camera and save the examples I confirm. Test attempts stay unsaved.</span></label>
+        <button id="begin-personal" type="submit" class="primary wide">Open camera</button>
+        <button id="personal-change" class="text" type="button" hidden>Change phrase</button>
+        <div id="personal-reset" hidden>
+          <p>Remove this phrase and its saved examples from this account?</p>
+          <button id="personal-keep" type="button" class="outline">Keep phrase</button>
+          <button id="personal-delete" type="button" class="stop">Remove phrase</button>
+        </div>
+      </form>
+      <button id="personal-back" class="text" type="button">Back to setup</button>
     </section>
 
     <section id="practice" hidden aria-labelledby="practice-title">
-      <div class="practice-heading">
-        <div><h1 id="practice-title" tabindex="-1">Words and phrases</h1><p id="round-label" class="lead"></p></div>
-        <button id="pause" type="button" class="outline">Pause setup</button>
+      <div class="practice-nav">
+        <span><span id="reading-count"></span> saved</span>
+        <button id="pause" type="button" class="outline" aria-label="Pause setup">
+          <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path d="M5.5 3v10m5-10v10"/></svg>
+          Pause
+        </button>
       </div>
-      <div class="progress-line"><label for="reading-progress" id="progress-label">Saved readings</label><span id="reading-count"></span></div>
-      <progress id="reading-progress" value="0" max="18" aria-describedby="reading-count"></progress>
-      <div class="practice-grid">
-        <div class="reading-card">
-          <div id="phrase-prompt"><p class="prompt-label" id="short-prompt-label"></p><p class="reading" id="reading-text"></p></div>
-          <div id="paragraph-prompt" hidden><p class="prompt-label">Silently mouth the highlighted sentence</p><p class="paragraph" id="paragraph"></p></div>
-          <div class="take-actions">
-            <p id="take-status" role="status"></p>
+      <div class="studio">
+        <h1 id="practice-title" tabindex="-1">Reading practice</h1>
+        <div class="orb">
+          <div class="setup-monitor calibration-orb">
+            <video id="camera" muted playsinline aria-label="Your live camera preview"></video>
+            <div id="camera-empty" class="calibration-orb"></div>
+          </div>
+          <span id="saved-check" hidden aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></span>
+          <p id="saved-label" role="status"></p>
+        </div>
+        <div id="phrase-prompt">
+          <span class="sr-only" id="short-prompt-label"></span>
+          <h2 class="reading" tabindex="-1" id="reading-text"></h2>
+          <p id="practice-instruction" class="instruction">Mouth this at your usual pace.</p>
+          <div id="personal-trial" hidden>
+            <label for="personal-intent">What will you mouth?</label>
+            <select id="personal-intent">
+              <option value="phrase">My saved phrase</option>
+              <option value="other">Something different</option>
+            </select>
+          </div>
+          <p id="personal-result" role="status" aria-live="polite" aria-atomic="true"></p>
+        </div>
+        <div class="round-progress">
+          <div id="round-dots" aria-hidden="true"></div>
+          <p id="round-label"></p>
+        </div>
+        <progress id="reading-progress" class="sr-only" value="0" aria-label="Saved readings" aria-describedby="reading-count"></progress>
+        <div class="take-actions">
             <div class="controls">
-              <button type="button" class="primary" id="record">Start take</button>
-              <button type="button" class="primary" id="finish-take" hidden>Finish take</button>
+              <button id="open-camera" type="button" class="primary">Open camera</button>
+              <button type="button" class="primary" id="record">Start</button>
+              <button type="button" class="primary" id="finish-take" hidden>Done</button>
               <button type="button" class="outline" id="cancel-take" hidden>Cancel take</button>
               <button type="button" class="primary" id="save" hidden>Save reading</button>
               <button type="button" class="outline" id="retry" hidden>Try again</button>
+              <button type="button" class="primary" id="personal-again" hidden>Try another test</button>
             </div>
-          </div>
+          <p id="take-status" role="status"></p>
+          <p id="camera-message" role="status"></p>
         </div>
-        <div class="setup-card camera-card">
-          <div class="camera-title"><h2>Camera preview</h2><span id="camera-state">Off</span></div>
-          <div class="setup-monitor"><video id="camera" muted playsinline aria-label="Your live camera preview"></video>
-            <div id="camera-empty"><span aria-hidden="true" class="viewfinder"></span><span>Face the camera</span></div>
-          </div>
-          <label for="camera-input">Camera</label>
+        <div id="paragraph-prompt" hidden><p class="paragraph" id="paragraph"></p></div>
+        <details id="practice-settings">
+          <summary>Camera &amp; sound</summary>
+          <div class="settings">
+          <label for="camera-input">Camera <span id="camera-state">Off</span></label>
           <select id="camera-input"><option value="">System default camera</option></select>
-          <p id="camera-message" class="field-help" role="status"></p>
-          <button id="open-camera" type="button" class="outline">Open camera</button>
+          <label class="sound"><input type="checkbox" id="sound" checked> Play a chime after saving</label>
+          </div>
+        </details>
+        <div id="personal-next" hidden>
+          <button type="button" id="personal-live" class="outline" hidden>Open Live session</button>
+          <button type="button" id="personal-guided" class="text">Back to guided setup</button>
         </div>
       </div>
     </section>
@@ -119,8 +207,11 @@
           <div><dt>Setup progress</dt><dd id="summary-count"></dd></div>
         </dl>
         <div class="controls">
+          <button id="show-completion-roadmap" type="button" class="primary" aria-haspopup="dialog" hidden>View setup progress</button>
           <a id="enter-app" class="button-link primary" href="live.html">Open Live session</a>
+          <a id="typing-voice-setup" class="button-link outline" href="voice-setup.html" hidden>Continue to voice setup</a>
           <button id="manage-calibrate" class="outline" type="button" hidden>Set up camera readings</button>
+          <button id="manage-personal" class="outline" type="button">My personal phrase</button>
         </div>
         <div id="reset-tools" class="setup-alternate" hidden>
           <button id="reset-readings" type="button" class="text">Remove saved onboarding readings</button>
@@ -132,5 +223,9 @@
       </div>
     </section>
   </main>
+  <div class="tracking-banner">
+    <span class="tracking-icon" aria-hidden="true">!</span>
+    <p id="tracking-message" role="status" aria-live="polite" aria-atomic="true"></p>
+  </div>
 </body>
 </html>
