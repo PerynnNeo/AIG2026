@@ -54,15 +54,22 @@ export function showSetupRoadmap(account,{next,afterSave=false}={}){
   if(finished)voice.setAttribute("aria-current","step");
   else voice.removeAttribute("aria-current");
   voice.querySelector("span").textContent=finished?"Continue to voice setup or skip this step.":"Set up your voice after practice.";
-  for(const [kind,id] of [["phrase","roadmap-phrases"],["paragraph","roadmap-paragraph"]]){
+  const group=step=>step?.block==="final"?"final":step?.kind;
+  const finalWords=steps.filter(step=>group(step)==="final").map(step=>step.text);
+  const numbersOnly=finalWords.join(" ")==="One Two Three Four Five";
+  document.querySelector("#roadmap-final strong").textContent=numbersOnly?"Numbers":"Final practice";
+  for(const [kind,id,instruction] of [
+    ["phrase","roadmap-phrases","Mouth each prompt at your own pace."],
+    ["paragraph","roadmap-paragraph","Practise one sentence at a time."],
+    ["final","roadmap-final",numbersOnly?"Mouth one to five, once each.":"Mouth each final prompt once."]
+  ]){
     const stage=document.getElementById(id);
-    const count=steps.filter(step=>step.kind===kind).length;
-    const saved=steps.slice(0,completed).filter(step=>step.kind===kind).length;
+    const count=steps.filter(step=>group(step)===kind).length;
+    stage.hidden=count===0;
+    const saved=steps.slice(0,completed).filter(step=>group(step)===kind).length;
     stage.dataset.done=String(finished||saved===count);
-    stage.querySelector("span").textContent=finished?`${saved} readings completed.`:kind==="phrase"
-      ? `Mouth each prompt twice. ${saved} of ${count} saved.`
-      : `Practise one sentence at a time. ${saved} of ${count} saved.`;
-    if(!finished&&steps[completed]?.kind===kind)stage.setAttribute("aria-current","step");
+    stage.querySelector("span").textContent=finished?`${saved} readings completed.`:`${instruction} ${saved} of ${count} saved.`;
+    if(!finished&&group(steps[completed])===kind)stage.setAttribute("aria-current","step");
     else stage.removeAttribute("aria-current");
   }
   if(!afterSave){

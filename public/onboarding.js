@@ -262,10 +262,11 @@ function describeStep(){
   const step=currentStep();
   if(!step)return;
   const paragraph=step.kind==="paragraph";
-  const inRound=stepsForAccount(account).filter(s=>s.kind===step.kind && s.round===step.round);
+  const inRound=stepsForAccount(account).filter(s=>s.kind===step.kind && s.round===step.round && s.block===step.block);
   const position=inRound.findIndex(s=>s.id===step.id);
   $("practice-title").textContent=paragraph?"Practise a sentence":"Reading practice";
-  $("round-label").textContent=`Round ${step.round} of 2 · ${paragraph?"Sentence":"Reading"} ${position+1} of ${inRound.length}`;
+  $("round-label").textContent=step.block==="final" ? `Final practice · ${position+1} of ${inRound.length}` :
+    `Round ${step.round} of 2 · ${paragraph?"Sentence":"Reading"} ${position+1} of ${inRound.length}`;
   $("round-dots").replaceChildren(...inRound.map((_,index)=>{
     const dot=document.createElement("span");
     if(index===position)dot.className="current";

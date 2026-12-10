@@ -4,7 +4,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
 import { ApiError, json, readBody } from './http.mjs';
-import { CURRENT_PLAN_VERSION, ONBOARDING_STEPS, stepsForAccount } from '../public/onboarding-plan.js';
+import { ALL_READING_IDS, CURRENT_PLAN_VERSION, stepsForAccount } from '../public/onboarding-plan.js';
 import { validSignature } from '../public/live-learning.js';
 
 const derive = promisify(scrypt);
@@ -103,6 +103,12 @@ export function createAccounts(stateDir) {
         opened.exec('ALTER TABLE accounts ADD COLUMN planVersion INTEGER NOT NULL DEFAULT 1');
         opened.prepare('UPDATE accounts SET planVersion=? WHERE progress=0').run(CURRENT_PLAN_VERSION);
       }
+      if (opened.prepare('PRAGMA user_version').get().user_version === 0) {
+        // Preserve the former 56-reading ending once its second number round has begun.
+        opened.exec('UPDATE accounts SET planVersion=-planVersion WHERE planVersion BETWEEN 1 AND 4 AND progress>53');
+        opened.prepare('UPDATE accounts SET planVersion=? WHERE planVersion=5 AND progress=0').run(CURRENT_PLAN_VERSION);
+        opened.exec('PRAGMA user_version=1');
+      }
       opened.exec('COMMIT');
       database = opened;
       return database;
@@ -171,13 +177,13 @@ export function createAccounts(stateDir) {
   }
 
   function saveTake(sql, account, body) {
-    const step = ONBOARDING_STEPS.find(s => s.id === body.stepId);
+    const plan = stepsForAccount(account);
+    const step = plan.find(s => s.id === body.stepId);
     if (!step || body.confirmed !== true)
       throw invalidTake('Confirm a new usable reading of the displayed prompt.');
     const signature = serializeSignature(body.signature);
     const existing = sql.prepare('SELECT signature FROM takes WHERE account=? AND step=?').get(account.id,step.id);
     if (existing?.signature === signature) return;
-    const plan = stepsForAccount(account);
     if (existing || plan[account.progress]?.id !== step.id)
       throw conflict('This step has changed. Resume at the next unconfirmed reading.');
     insertTake(sql,account.id,step.id,signature);
@@ -269,7 +275,8 @@ export function createAccounts(stateDir) {
     }
     const writeTake = path === 'calibration' && req.method === 'POST';
     const clearAll = path === 'calibration' && req.method === 'DELETE';
-    const forget = req.method === 'DELETE' && (ONBOARDING_STEPS.find(step => path === 'calibration/'+step.id)?.id || path.match(personalTakePath)?.[1]);
+    const readingId = path.startsWith('calibration/') && path.slice('calibration/'.length);
+    const forget = req.method === 'DELETE' && (ALL_READING_IDS.has(readingId) ? readingId : path.match(personalTakePath)?.[1]);
     const logout = path === 'logout' && req.method === 'POST';
     const typing = path === 'typing' && req.method === 'POST';
     if (!writeTake && !clearAll && !forget && !logout && !typing)

@@ -7,6 +7,7 @@ const ROWS = 4;
 const CELLS = COLS * ROWS;
 const SCALE = 28;
 const LIMIT = 48;
+const CALIBRATION_LIMIT = 64;
 const PER_PHRASE = 8;
 const NEIGHBOUR_LIMIT = 0.68;
 const MATCH_LIMIT = 0.55;
@@ -269,7 +270,8 @@ export function createPersonalizer({storage = browserStorage(), key = 'silent-sp
     suggest,reload,
     setCalibration(examples){
       const accepted=[];
-      for(const sample of examples.slice(0,LIMIT)){
+      // Account calibration includes all guided readings plus personal phrase examples.
+      for(const sample of examples.slice(0,CALIBRATION_LIMIT)){
         const id=cleanId(sample?.id),text=cleanText(sample?.text),signature=sample?.signature;
         if(!id || !words(text) || text.length>280 || !validSignature(signature))continue;
         if(accepted.some(other=>other.id===id || identical(other.signature,signature)))continue;
