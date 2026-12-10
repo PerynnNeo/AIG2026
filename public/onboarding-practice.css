@@ -113,6 +113,8 @@
 .round-progress { text-align: center; }
 #round-dots { display: flex; gap: 9px; align-items: center; justify-content: center; }
 #round-dots span { width: 6px; height: 6px; border-radius: 50%; background: #d6dde7; }
+#round-dots:has(:nth-child(11)) {gap:4px}
+#round-dots:has(:nth-child(20)) {max-width:10rem;flex-wrap:wrap;margin-inline:auto}
 #round-dots .current { background: #182e52; }
 #practice #round-label { margin: 8px 0 0; color: #667184; font-size: .78rem; }
 

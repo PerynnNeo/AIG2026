@@ -148,7 +148,7 @@ def exercise(origin, shots):
             longest_step = max(steps, key=lambda s: len(s["text"]))
             for word in ["Hello", "Water", "Yes", "No", "Please", "Thanks"]:
                 assert sorted(s["round"] for s in steps if s["text"] == word) == [1, 2], word
-            register(page, "Reading Test", sum(s["kind"] == "phrase" for s in steps))
+            register(page, "Reading Test", sum(s["kind"] == "phrase" and s.get("block") != "final" for s in steps))
             page.goto(origin + "/sentence.html")
             expect(page.locator("#intro")).to_be_visible()
             assert "/onboarding.html" in page.url
@@ -266,7 +266,7 @@ def exercise(origin, shots):
             assert len({s["id"] for s in examples}) == total
             labels = {s["text"] for s in examples}
             assert labels == {step["text"] for step in steps}
-            assert all(sum(s["text"] == label for s in examples) == 2 for label in labels)
+            assert all(sum(s["text"] == label for s in examples) == (1 if label in {"One", "Two", "Three", "Four", "Five"} else 2) for label in labels)
             progress = page.locator("#setup-roadmap")
             expect(progress).to_be_visible()
             expect(page.locator("#roadmap-phrases")).to_have_attribute("data-done", "true")
@@ -308,6 +308,7 @@ def exercise(origin, shots):
             legacy.goto(origin + "/onboarding.html")
             expect(legacy.locator("#setup-roadmap")).to_be_visible()
             expect(legacy.locator("#roadmap-progress")).to_contain_text("18 readings completed")
+            expect(legacy.locator("#roadmap-final")).to_have_attribute("data-done", "false")
             expect(legacy.locator("#roadmap-voice")).to_have_attribute("aria-current", "step")
             legacy.close()
             page.goto(origin + "/live.html")

@@ -4,7 +4,7 @@ From the AIG2026 folder, run `npm start` with Node.js 22.13 or newer. Open http:
 
 ## Set up your reader
 
-After allowing camera access, silently mouth the displayed words, finish the take, then confirm or retry it. You’ll do two rounds of six words and four everyday phrases, followed by two rounds of a paragraph with one sentence highlighted at a time. The reader saves each confirmed take as a numerical movement pattern with its words. It discards the camera frames and uses no microphone. Live compares future phrases with these examples. You can pause between readings, sign out and resume later.
+After allowing camera access, silently mouth the displayed words, finish the take, then confirm or retry it. On a new account, you’ll do two rounds of 12 words and 10 everyday phrases, followed by two rounds of a three-sentence paragraph with one sentence highlighted at a time. Finish by mouthing the numbers one through five once each. The reader saves each confirmed take as a numerical movement pattern with its words. It discards the camera frames and uses no microphone. Live compares future phrases with these examples. You can pause between readings, sign out and resume later.
 
 Choose **Teach your own phrase** to save two examples and try a fresh take, or **Use typing instead** to start with a keyboard. After practice you can continue to voice setup or open Live. To return to camera setup or clear your readings, open **My account** in Live. Confirmed onboarding readings stay with the account on this computer. Use the same browser profile and app address to retain remembered voice recordings and local preferences.
 

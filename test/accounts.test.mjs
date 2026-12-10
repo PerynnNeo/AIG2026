@@ -103,16 +103,16 @@ test('confirmed takes survive restart, isolate speakers, enforce order and compl
   saved=await (await request('/api/account/calibration',alice)).json();
   assert.equal(saved.account.completed,true);
   assert.equal(saved.account.mode,'calibrated');
-  assert.equal(saved.samples.length,26);
-  assert.equal(new Set(saved.samples.map(s=>s.text)).size,13);
-  for(const text of ['Hello','Water','Yes','No','Please','Thanks']){
+  assert.equal(saved.samples.length,55);
+  assert.equal(new Set(saved.samples.map(s=>s.text)).size,30);
+  for(const text of ['Hello','Water','Yes','No','Please','Thanks','Help','Stop','More','Wait','Ready','Finished','I need a break','Please say that again','Where is the toilet?']){
     assert.equal(saved.samples.filter(sample=>sample.text===text).length,2);
   }
   const again=await signIn('FIRST SPEAKER','login');
   assert.equal(again.id,alice.id);
   assert.deepEqual((await (await request('/api/account/calibration',again)).json()).samples,saved.samples);
   assert.equal((await request('/api/account/calibration/'+ONBOARDING_STEPS[3].id,alice,'DELETE')).status,200);
-  assert.equal((await (await request('/api/account/calibration',again)).json()).samples.length,25);
+  assert.equal((await (await request('/api/account/calibration',again)).json()).samples.length,54);
   const cleared=await (await request('/api/account/calibration',alice,'DELETE')).json();
   assert.equal(cleared.account.mode,'typing');
   assert.equal(cleared.account.completedSteps,0);
@@ -143,7 +143,7 @@ test('old accounts resume at the same prompt and can add the new words without l
   const post=(owner,stepId,n)=>request(endpoint,owner,'POST',{stepId,confirmed:true,signature:signature(n)});
   const partialData=await (await request(endpoint,partial)).json();
   assert.equal(partialData.account.planVersion,1);
-  assert.equal((await (await request(endpoint,empty)).json()).account.planVersion,2);
+  assert.equal((await (await request(endpoint,empty)).json()).account.planVersion,6);
   assert.deepEqual(partialData.samples.map(s=>s.text),['Hello','Water']);
   assert.equal((await post(partial,ONBOARDING_STEPS[2].id,2)).status,409);
   assert.equal((await post(partial,oldPlan[2].id,2)).status,200);
@@ -151,14 +151,43 @@ test('old accounts resume at the same prompt and can add the new words without l
   const finishedData=await (await request(endpoint,finished)).json();
   assert.deepEqual(finishedData.samples.map(s=>s.id),oldPlan.map(s=>s.id));
   const extra=stepsForAccount(finishedData.account).slice(finishedData.account.completedSteps);
-  assert.deepEqual(extra.map(s=>s.text),['Yes','No','Please','Thanks','Yes','No','Please','Thanks']);
+  assert.deepEqual(extra.slice(0,8).map(s=>s.text),['Yes','No','Please','Thanks','Yes','No','Please','Thanks']);
   for(const [i,step] of extra.entries())assert.equal((await post(finished,step.id,18+i)).status,200);
   const completed=await (await request(endpoint,finished)).json();
-  assert.equal(completed.account.completedSteps,26);
+  assert.equal(completed.account.completedSteps,55);
   assert.equal(completed.account.mode,'calibrated');
   const guest=await (await request('/api/account/guest',{},'POST')).json();
-  assert.equal(guest.account.planVersion,2);
+  assert.equal(guest.account.planVersion,6);
   assert.equal(stepsForAccount(guest.account)[2].text,'Yes');
+});
+
+test('version two readers keep the original 26 prompts in order before extra practice',()=>{
+  const previous=stepsForAccount({planVersion:2,totalSteps:26});
+  const expanded=stepsForAccount({planVersion:2,totalSteps:38});
+  assert.equal(previous.length,26);
+  assert.deepEqual(expanded.slice(0,26),previous);
+  assert.equal(expanded[26].text,'Help');
+  assert.equal(new Set(expanded.map(step=>step.id)).size,38);
+});
+
+test('returning readers retain their entire 38-reading sequence before the final twelve',()=>{
+  for(const planVersion of [1,2,3]){
+    const previous=stepsForAccount({planVersion,totalSteps:38});
+    const expanded=stepsForAccount({planVersion,totalSteps:50});
+    assert.equal(previous.length,38);
+    assert.deepEqual(expanded.slice(0,38),previous);
+    assert.equal(expanded[38].text,'Wait');
+    assert.equal(new Set(expanded.map(step=>step.id)).size,50);
+  }
+});
+
+test('numbers extend existing plans without relabelling stored readings',()=>{
+  for(const planVersion of [1,2,3,4]){
+    const previous=stepsForAccount({planVersion,totalSteps:50});
+    const updated=stepsForAccount({planVersion});
+    assert.deepEqual(updated.slice(0,50),previous);
+    assert.deepEqual(updated.slice(50).map(s=>s.text),['One','Two','Three','Four','Five']);
+  }
 });
 
 test('a fresh take matches two account-backed Water examples after restart',async t=>{

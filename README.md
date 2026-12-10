@@ -26,7 +26,7 @@ If the picture stutters, **Test camera** samples the laptop feed for three secon
 
 ### First-time reading setup
 
-Guided practice includes 26 readings. Silently mouth six words and four everyday phrases twice, then mouth each sentence of a three-sentence paragraph twice. The full paragraph stays visible while Rentak highlights the sentence to mouth. Start and finish each take at your own pace. Confirm the wording to save it, or retake it. Sign out between takes and your next sign-in resumes at the first unfinished prompt. **Use typing instead** opens a private typed reply without requesting the camera. **My account** in Live lets you return to readings later.
+Guided practice for a new account includes 55 readings. Silently mouth 12 words and 10 everyday phrases twice, then mouth each sentence of a three-sentence paragraph twice. Finish by mouthing the numbers one through five once each. The full paragraph stays visible while Rentak highlights the sentence to mouth. Start and finish each take at your own pace. Confirm the wording to save it, or retake it. Sign out between takes and your next sign-in resumes at the first unfinished prompt. **Use typing instead** opens a private typed reply without requesting the camera. **My account** in Live lets you return to readings later.
 
 The camera supplies video only. Rentak saves a numerical mouth-movement signature and its prompt in the account database on this computer. Camera frames are discarded. Live uses these confirmed examples to recognize personal phrases. Two distinct, similar takes of the same phrase must support a suggestion. The base English lip-reading network stays fixed. **My account** lets you clear onboarding readings and start over. Choose **Teach your own phrase** to save two examples and test a fresh take. After practice, continue to voice setup or skip straight to Live.
 
@@ -84,7 +84,7 @@ npm test
 
 Unit and local HTTP integration tests use generated fixtures and a mocked ElevenLabs service. Install Python Playwright (`python -m pip install playwright`) and Chromium (`python -m playwright install chromium`) to run the browser checks. The onboarding, Live flow, camera and reader checks launch their own temporary servers by default. For checks targeting an explicitly supplied local server, set `RENTAK_TEST_USERNAME` and `RENTAK_TEST_PASSWORD` to an existing test account that has completed setup.
 
-- `python scripts/verify-onboarding.py` exercises the guided setup against a temporary account database. It covers camera errors, retakes, resuming, all 26 confirmations and the typing path with a controlled capture fixture.
+- `python scripts/verify-onboarding.py` exercises the guided setup against a temporary account database. It covers camera errors, retakes, resuming, all 55 confirmations and the typing path with a controlled capture fixture.
 - `python scripts/verify-account-learning.py` tests whether confirmed samples reach Live, a new sample can trigger the intended private suggestion, and switching accounts or removing a take changes what the reader can suggest. The test uses generated movement patterns.
 
 - `python scripts/verify-flows.py` checks private typing, released audio in a separate call tab, clone consent, preview confirmation, navigation from legacy links, observer CSV export, loan isolation and cross-tab handover.
