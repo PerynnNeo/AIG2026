@@ -26,22 +26,43 @@ export async function prepareLiveReader({onStatus}) {
   return {prepareMs:1800,runtimeInfo:{threads:4,backend:"wasm"}};
 }
 export function createLiveReader(callbacks) {
-  let index=0;
-  window.testSmallImage=()=>callbacks.onDetailHold("p"+(index+1));
-  window.testDraft=(text,id="p"+(index+1))=>{
-    const words=text.split(" ").map(text=>({text,score:.95}));
-    callbacks.onDraft({phraseId:id,words,hypotheses:[{visualLogScore:-1,words}],windowStart:0,start:0,end:1,text});
+  let index=0,active=null;
+  window.testBegin=id=>{
+    if(active!==id)callbacks.onPhraseStart?.({phraseId:id,onsetWall:performance.now()});
+    active=id;
   };
-  window.testEnd=id=>callbacks.onPhraseEnd({phraseId:id,reason:"pause",endedAt:performance.now()});
+  window.testSmallImage=()=>callbacks.onDetailHold("p"+(index+1));
+  window.testDraft=(text,id="p"+(index+1),details={})=>{
+    testBegin(id);
+    const words=text.split(" ").map(text=>({text,score:.95}));
+    callbacks.onDraft({phraseId:id,words,hypotheses:[{visualLogScore:-1,words}],windowStart:0,start:0,end:1,text,...details});
+  };
+  window.testEnd=id=>{
+    if(active===id)active=null;
+    callbacks.onPhraseEnd({phraseId:id,reason:"pause",endedAt:performance.now()});
+  };
+  window.testBlank=signature=>{
+    const id="p"+(++index),now=performance.now();
+    testBegin(id);
+    const used=callbacks.onBlankReading({phraseId:id,segmentId:id+"-0",signature,text:"",rawText:"",words:[],
+      start:0,end:1,onsetWall:now-1000,endedAt:now,readyAt:now,inferenceMs:20,coverage:1,fps:25,
+      continues:false,reason:"pause",timing:{},minSourceCropWidthPx:100});
+    if(!used)callbacks.onDrop({kind:"empty",phraseId:id,start:0,end:1,reason:"No visual words."});
+    testEnd(id);
+    return used;
+  };
   window.testFinal=(text,alternate,details={})=>{
+    const id=details.phraseId||"p"+(index+1);++index;
+    testBegin(id);
     const words=text.split(" ").map((w,i)=>({text:w,start:i*.4,end:i*.4+.12,score:.99}));
     const last=words.at(-1);
     const conflicts=alternate?[{raw:last.text,alternative:alternate,at:(last.start+last.end)/2}]:[];
-    callbacks.onFinal({text,rawText:text,phraseId:"p"+(++index),words,start:0,end:1,
+    callbacks.onFinal({text,rawText:text,phraseId:id,words,start:0,end:1,
       coverage:1,endedAt:performance.now(),readyAt:performance.now(),latencyMs:0,
       finalReview:{checked:true,conflicts},...details});
+    if(!details.continues)testEnd(id);
   };
-  return {async start(){callbacks.onStatus({state:"running"});},stop(){},dispose(){}};
+  return {async start(){callbacks.onStatus({state:"running"});},hasActivePhrase:()=>active!==null,stop(){},dispose(){}};
 }"""
 
 
@@ -71,6 +92,80 @@ def verify_input_geometry(page):
       return {native:mae(cropped.pixels),thumbnail:mae(old),sourceWidth:cropped.sourceCropWidthPx};
     }""")
     assert errors["native"] < 1 and errors["thumbnail"] > 20 and errors["sourceWidth"] == 110, errors
+
+
+def verify_word_repair(page):
+    rows = page.locator("#history .line")
+    initial_rows = rows.count()
+    sounded_count = page.evaluate("sounded.length")
+    page.locator("#predictive-enabled").select_option("incremental")
+    # Make two stable visual readings of the prefix. A synthesized utterance
+    # does not count as heard until the fake device fires its playback event.
+    prefix = "could you pass that to"
+    page.evaluate("""prefix=>{
+        const quality={moving:true,coverage:1,fps:25,ageMs:0};
+        testDraft(prefix,"name-turn",{...quality,end:.8});
+        testDraft(prefix,"name-turn",{...quality,end:1.12});
+    }""", prefix)
+    page.wait_for_function("text=>voiceRequests.at(-1)===text", arg=prefix)
+    page.evaluate("finishVoice()")
+    expect(page.locator("#aud-final")).to_have_text(prefix)
+    page.evaluate('testFinal("Could you pass that to Dad?", "Mum", {phraseId:"name-turn"})')
+    expect(rows.first).to_have_text("Could you pass that to Dad?")
+    expect(rows).to_have_count(initial_rows+1)
+    page.locator("#repair-latest").click()
+    page.locator('#repair-words [data-index="5"]').click()
+    page.locator("#repair-input").fill("Mum")
+    corrected = "Could you pass that to Mum?"
+    expect(page.locator("#repair-preview")).to_have_text(corrected)
+    expect(page.locator("#aud-final")).to_have_text(prefix)
+    expect(rows.first).to_have_text("Could you pass that to Dad?")
+    assert page.evaluate("n=>sounded.slice(n)", sounded_count) == [prefix]
+    page.locator("#repair-speak").click()
+    page.wait_for_function("()=>/^mum[?.!]?$/i.test(voiceRequests.at(-1))")
+    page.evaluate("finishVoice()")
+    expect(rows.first).to_have_text(corrected)
+    expect(rows).to_have_count(initial_rows+1)
+    expect(page.locator("#aud-final")).to_have_text(corrected)
+    heard = page.evaluate("n=>sounded.slice(n)", sounded_count)
+    assert [word.casefold().rstrip("?.!") for word in heard] == [prefix, "mum"], heard
+
+    # A replacement take is private through its draft and final, even while
+    # automatic speech is enabled. Only an explicit release changes the turn.
+    page.evaluate('testFinal("Bring the mug.", "jug", {phraseId:"bring-turn",selectionReview:true})')
+    page.locator("#repair-latest").click()
+    page.locator('#repair-words [data-index="2"]').click()
+    requests = page.evaluate("voiceRequests.length")
+    page.locator("#repair-mouth").click()
+    page.evaluate('testDraft("jug","replacement-word")')
+    expect(page.locator("#aud-final")).to_have_text(corrected)
+    page.evaluate('testFinal("jug",null,{phraseId:"replacement-word"})')
+    expect(page.locator("#repair-input")).to_have_value("jug")
+    expect(page.locator("#repair-preview")).to_have_text("Bring the jug.")
+    expect(rows).to_have_count(initial_rows+2)
+    expect(rows.first).to_have_text("Bring the mug.")
+    assert page.evaluate("voiceRequests.length") == requests
+    page.locator("#repair-show").click()
+    expect(rows.first).to_have_text("Bring the jug.")
+    expect(page.locator("#aud-final")).to_have_text("Bring the jug.")
+    assert page.evaluate("voiceRequests.length") == requests
+
+    # Cancel after the mouth movement starts. Its late result must never
+    # become a second history row or escape as a standalone spoken word.
+    page.locator("#repair-latest").click()
+    page.locator('#repair-words [data-index="2"]').click()
+    page.locator("#repair-mouth").click()
+    page.evaluate('testDraft("cup","cancelled-attempt")')
+    page.locator("#repair-stop").click()
+    page.evaluate('testFinal("cup",null,{phraseId:"cancelled-attempt"})')
+    expect(rows).to_have_count(initial_rows+2)
+    expect(page.locator("#aud-final")).to_have_text("Bring the jug.")
+    assert page.evaluate("voiceRequests.length") == requests
+    page.locator("#repair-close").click()
+    page.locator("#predictive-enabled").select_option("manual")
+    page.evaluate('testFinal("A fresh sentence")')
+    expect(rows.first).to_have_text("A fresh sentence")
+    expect(rows).to_have_count(initial_rows+3)
 
 
 def main():
@@ -178,10 +273,11 @@ def main():
                 expect(page.locator("#history .line").first).to_have_text("PLEASE CALL MY FRIEND")
                 expect(page.locator("#aud-final")).to_have_text("Hello, my name is Jo.")
                 assert page.evaluate("voiceRequests.length") == 3
+                verify_word_repair(page)
                 browser.close()
         finally:
             server.shutdown()
-    print("PASS: private drafts, joined phrase history and audio, interrupted turns, correction, explicit release and cancellation.")
+    print("PASS: joined phrases, private word repair, re-mouthing and cancellation, explicit release without repeated speech.")
 
 
 if __name__ == "__main__":

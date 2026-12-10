@@ -2,7 +2,7 @@ import {getPoints, prepareTracker} from "./sentence-camera.js";
 import {FPS, SIDE} from "./sentence-signal.js";
 import {createMouthSampler, sampledCrops, windowQuality, LONG_GAP, MIN_DURATION} from "./live-mouth.js";
 export {mouthEvidence} from "./live-mouth.js";
-import {signatureFromPixels} from "./live-learning.js";
+import {signatureFromPixels, validSignature} from "./live-learning.js";
 import {reviewFinalAlternatives,ownedReview} from "./live-final-review.js";
 import {openWebcam} from "./webcam.js";
 import {startCameraPreview} from "./camera-preview.js";
@@ -170,6 +170,29 @@ function absoluteWords(result,start,end){
       rawText:w.rawText??w.text,selectionReview:!!result.selection?.needsReview})).filter(w=>w.end>w.start);
 }
 
+function movementSignature(frames){
+  const sampled=sampledCrops(frames);
+  return sampled && signatureFromPixels(sampled.pixels,sampled.count,SIDE);
+}
+
+// A personal phrase describes a whole movement. Only a normal pause or an
+// explicit Finish certifies its end; an interrupted or overlapping slice cannot.
+export function blankReadingEvidence(job,result,quality){
+  if(job.kind!=="final" || !job.standalone || job.cap || !quality.ok ||
+      (job.reason!=="pause" && job.reason!=="manual"))return null;
+  if(result.text?.trim() || result.rawText?.trim() || result.words?.length ||
+      result.rawWords?.length || result.reviewCandidate?.text?.trim())return null;
+  const frames=job.frames;
+  if(frames.length<2 || frames.some(f=>!f.cut || f.detailHold || f.multi || f.multiple))return null;
+  const signature=movementSignature(frames);
+  if(!validSignature(signature))return null;
+  const start=frames[0].t,end=job.lastMotion;
+  return {text:"",rawText:"",words:[],signature,start,end,phraseId:job.id,
+    segmentId:job.id+"-"+Math.round(start*1000),continues:false,reason:job.reason,
+    onsetWall:job.onsetWall,endedAt:job.endpointWall,inferenceMs:Number(result.elapsed)||0,
+    coverage:quality.coverage,fps:quality.fps};
+}
+
 export function createLiveReader(options){
   return makeReader(options,{
     tracker:prepareTracker,workers:liveWorkers,
@@ -180,7 +203,7 @@ export function createLiveReader(options){
 
 function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=()=>false,
   phrasePause=()=>DEFAULT_PHRASE_PAUSE,onStatus=()=>{},onFrame=()=>{},onDetailHold=()=>{},
-  onDraft=()=>{},onFinal=()=>{},onPhraseEnd=()=>{},onDrop=()=>{}},deps){
+  onDraft=()=>{},onFinal=()=>{},onBlankReading,needsBlankReading=()=>true,onPhraseStart=()=>{},onPhraseEnd=()=>{},onDrop=()=>{}},deps){
   if(!video)throw new TypeError("A video element is required for the live reader.");
   const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
   const mouthCanvas=document.createElement("canvas");
@@ -339,11 +362,7 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
       .map(w=>({...w,start:Math.max(start,w.start),end:Math.min(end,w.end)}));
     if(!clean.length)return;
     const owned=frames.filter(f=>f.t>=start-1e-5 && f.t<=end+1e-5),good=owned.filter(f=>f.cut);
-    let signature=null;
-    if(good.length>=2 && owned.at(-1).t>owned[0].t){
-      const sampled=sampledCrops(owned);
-      if(sampled && sampled.count>=2)signature=signatureFromPixels(sampled.pixels,sampled.count,SIDE);
-    }
+    const signature=good.length>=2 && owned.at(-1).t>owned[0].t?movementSignature(owned):null;
     const features=good.filter((_,i)=>i%3===0).map(f=>({t:f.t,v:f.v.map(x=>Math.round(x*10000)/10000)}));
     const text=textOf(clean),readyAt=deps.now();
     // Midpoint ownership prevents a private proposal from duplicating a word
@@ -413,7 +432,16 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
     // Quiet tail supplies model context. Attach an adaptation signature only to frames owned by this entry.
     const end=clamp(Math.max(job.lastMotion,...words.map(w=>w.end),...privateWords.map(w=>w.end),...review.conflicts.map(r=>r.at+0.001)),start,last.t);
     if(words.length)commit(words,frames,job,start,end,job.endpointWall,quality,elapsed,conflict,review,privateWords);
-    else if(end>start+0.15)drop("The visual sentence reader returned no words.",start,end,job.id,"empty");
+    else if(end>start+0.15){
+      const blank=onBlankReading && needsBlankReading() && blankReadingEvidence(job,result,quality);
+      if(blank){
+        const readyAt=deps.now(),latencyMs=Math.max(0,readyAt-job.endpointWall);
+        const accepted=onBlankReading({...blank,readyAt,latencyMs,decodeCount,runtimeInfo,
+          timing:{...job.timing,resultAgeMs:latencyMs,captureToSealMs:Math.max(0,job.queuedAt-job.endpointWall)}});
+        if(accepted===true)return;
+      }
+      drop("The visual sentence reader returned no words.",start,end,job.id,"empty");
+    }
   }
   async function execute(job,token){
     // Retain the only outstanding turn even if the device is slow. Skip an
@@ -543,6 +571,7 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
           const pauseSeconds=phrasePause()===3?3:DEFAULT_PHRASE_PAUSE;
           active={id:"p"+(++nextPhrase),frames:pre.slice(),nextDraft:0,onset:onset.t,onsetWall:onset.wall,lastMotion:t,lastMotionWall:f.wall,pauseSeconds,
             detailHold:pre.some(p=>p.cut&&p.detailHold)};
+          onPhraseStart({phraseId:active.id,onsetWall:onset.wall});
           if(active.detailHold)onDetailHold(active.id);
           pre=[];outstandingDraft++;
           statusChanged("running","Reading silent movement.",{capturing:true});
@@ -743,5 +772,5 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
     version++;lifecycle="disposed";active=null;queue=[];pendingWindow=null;windowDecoder.clear();paused=null;processing=false;readerReady=false;
     startPromise=null;outstandingDraft++;stopWorker();disposeCamera();
   }
-  return {start,stop,flush,dispose};
+  return {start,stop,flush,dispose,hasActivePhrase:()=>Boolean(active)};
 }

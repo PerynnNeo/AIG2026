@@ -14,7 +14,19 @@
 <div class="layout"><div class="left">
 <section class="stage" aria-labelledby="captions-title"><div class="stage-head"><h2 id="captions-title">Live captions</h2><span class="status" id="capture-state">Camera off</span></div>
 <div class="caption-area" tabindex="0" aria-label="Latest captions"><p id="caption" aria-live="polite">Ready when you are.</p><p id="draft" aria-live="off"></p></div>
-<div class="stage-foot"><span id="caption-kind">No words captured</span><div class="stage-tools"><button class="stage-link" id="review-latest" hidden>Review this reading</button><button class="stage-link" id="float" hidden>Float captions</button><button class="stage-link" id="audience">Room captions</button><button class="stage-link" id="call-audience">Open call tab</button></div></div></section>
+<div class="stage-foot"><span id="caption-kind">No words captured</span><div class="stage-tools"><button type="button" class="stage-link" id="repair-latest" aria-controls="word-repair" aria-expanded="false" hidden>Fix one word</button><button class="stage-link" id="review-latest" hidden>Review this reading</button><button class="stage-link" id="float" hidden>Float captions</button><button class="stage-link" id="audience">Room captions</button><button class="stage-link" id="call-audience">Open call tab</button></div></div></section>
+<section class="panel word-repair" id="word-repair" aria-labelledby="repair-title" hidden>
+<div class="panelhead"><h2 id="repair-title">Fix one word</h2><button type="button" class="text" id="repair-close">Cancel repair</button></div>
+<p class="label" id="repair-choose">Choose the word to change</p>
+<div id="repair-words" class="repair-words" role="group" aria-labelledby="repair-choose"></div>
+<div id="repair-fields" hidden><label for="repair-input" class="label" id="repair-label">Replacement word</label>
+<div class="repair-entry"><input id="repair-input" type="text" maxlength="80" autocomplete="off" aria-describedby="repair-status">
+<button type="button" class="outline" id="repair-mouth">Mouth this word again</button>
+<button type="button" class="stop" id="repair-stop" hidden>Cancel word capture</button></div>
+<div class="repair-preview" id="repair-preview-block" hidden><span class="label">Private preview</span><p id="repair-preview"></p></div>
+<div class="buttons"><button type="button" class="primary" id="repair-show" disabled>Show corrected caption</button><button type="button" class="outline" id="repair-speak" disabled>Show &amp; speak correction</button></div></div>
+<p class="small" id="repair-status" role="status"></p></section>
+<p class="notice" id="repair-notice" role="status" hidden></p>
 <div class="controls"><button id="start" class="primary">Start live session</button><button id="stop" class="stop" hidden>End session</button><button class="outline" id="flush" hidden>Finish phrase</button>
 <button class="voice-toggle" id="voice-toggle" aria-pressed="false"><span class="voice-symbol" aria-hidden="true">◖</span><span id="voice-mode">Enable voice</span></button></div>
 <p id="session-status" class="notice" role="status">Your microphone stays off. The visual reader runs on this computer.</p>

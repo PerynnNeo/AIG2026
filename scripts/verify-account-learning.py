@@ -9,7 +9,8 @@ from playwright.sync_api import expect, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
-READER = runpy.run_path(str(ROOT / "scripts/verify-manual.py"))["READER_FIXTURE"]
+FIXTURES = runpy.run_path(str(ROOT / "scripts/verify-manual.py"))
+READER = FIXTURES["READER_FIXTURE"]
 SERVER = """
 import {createRentakServer} from './server.mjs';
 const app=createRentakServer({stateDir:process.argv[1]});
@@ -50,12 +51,43 @@ def read(page, sample, wording):
     page.evaluate('s=>window.testFinal("OTHER VISUAL WORDS", null, {signature:s})', sample)
     expect(page.locator("#caption")).to_have_text(wording)
 
+def check_blank_recovery(page, sample, wording):
+    page.locator("#setup").click()
+    page.locator("#voice-provider").select_option("device")
+    page.locator("#enable").click()
+    expect(page.locator("#voice-toggle")).to_have_attribute("aria-pressed", "true")
+    page.locator("#settings .close").click()
+    page.locator("#predictive-enabled").select_option("predictive")
+    rows = page.locator("#history .line")
+    assert page.evaluate("s=>testBlank(s)", sample) is True
+    expect(rows).to_have_text([wording])
+    expect(page.locator("#caption")).to_have_text(wording)
+    expect(page.locator("#review-latest")).to_be_visible()
+    expect(page.locator("#aud-final")).to_have_text("Waiting for captions.")
+    assert not page.evaluate("voiceRequests.length")
+    # A different movement must never be labelled as the one familiar word.
+    assert not page.evaluate("s=>testBlank(s)", signature("new unrelated movement", 3))
+    expect(rows).to_have_text([wording])
+    page.locator("#review-latest").click()
+    page.locator("#apply").click()
+    expect(page.locator("#aud-final")).to_have_text(wording)
+    assert page.evaluate("s=>testBlank(s)", sample) is True
+    expect(rows).to_have_count(2)
+    page.locator("#learn-opt").uncheck()
+    expect(rows).to_have_count(1)
+    assert not page.evaluate("s=>testBlank(s)", sample)
+    expect(rows).to_have_count(1)
+    expect(page.locator("#aud-final")).to_have_text(wording)
+    assert not page.evaluate("voiceRequests.length")
+    page.locator("#learn-opt").check()
+
 
 def exercise(url):
     with sync_playwright() as tool:
         browser = tool.chromium.launch()
         try:
             ctx = browser.new_context()
+            ctx.add_init_script(FIXTURES["VOICE_FIXTURE"])
             ctx.route("**/live-vision.js", lambda route: route.fulfill(content_type="text/javascript", body=READER))
             page = ctx.new_page()
             page.goto(url + "/onboarding.html")
@@ -73,6 +105,8 @@ def exercise(url):
             assert auth(page, "Reader A") == owner
             enter_live(page, url, "18 examples · 9 phrases")
             expect(page.locator("#learn-opt")).to_be_checked()
+            check_blank_recovery(page, held, hello)
+            enter_live(page, url, "18 examples · 9 phrases")
             read(page, held, hello)
             read(page, signature("paragraph1", 3), paragraph)
             expect(page.locator("#aud-final")).to_have_text("Waiting for captions.")
@@ -93,6 +127,8 @@ def exercise(url):
             api(page, "typing", second)
             enter_live(page, url, "0 examples · 0 phrases")
             page.locator("#learn-opt").check()
+            assert not page.evaluate("s=>testBlank(s)", held)
+            expect(page.locator("#history .line")).to_have_count(0)
             read(page, held, "OTHER VISUAL WORDS")
             api(page, "logout", second)
             assert auth(page, "Reader A") == owner
@@ -141,7 +177,7 @@ if __name__ == "__main__":
         try:
             port = int(proc.stdout.readline())
             exercise(f"http://127.0.0.1:{port}")
-            print("Signed-in Live passed: phrase and paragraph suggestions, private review, "
+            print("Signed-in Live passed: blank-reading rescue and abstention, phrase and paragraph suggestions, private review, "
                   "persistent opt-out, account isolation, synchronized removal and sign-in after erasure.")
         finally:
             proc.terminate()

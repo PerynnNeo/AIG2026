@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {endpointFrames,createWindowDecoder,needsRivals,makeLiveWorkerPool,wholeClipChoices} from "../public/live-vision.js";
+import {blankReadingEvidence,endpointFrames,createWindowDecoder,needsRivals,makeLiveWorkerPool,wholeClipChoices} from "../public/live-vision.js";
+import {mouthEvidence,windowQuality} from "../public/live-mouth.js";
+import {validSignature} from "../public/live-learning.js";
 import {handleReaderMessage} from "../public/sentence-worker.js";
 import {SIDE,VOCAB} from "../public/sentence-signal.js";
 
@@ -100,4 +102,45 @@ test("whole-clip alternatives include only actual distinct, nonempty, sufficient
   const h=(text,visualLogScore)=>({text,visualLogScore});
   assert.deepEqual(wholeClipChoices({text:"I KNOW",hypotheses:[h("I KNOW",0),h("HELLO",-.2),h("",-.4),
     h("HELLO",-.6),h("�",-1),h("OTHER",-8)]}),["HELLO"]);
+});
+
+test("only a complete, clearly tracked movement with an originally blank final supplies personal evidence",()=>{
+  let previous=null;
+  const frames=Array.from({length:44},(_,i)=>{
+    const t=i/25,cut=new Uint8Array(SIDE*SIDE),height=13+7*Math.sin(8*t);
+    for(let y=0;y<SIDE;y++)for(let x=0;x<SIDE;x++){
+      cut[y*SIDE+x]=160-105*Math.exp(-(((x-44)/19)**2+((y-44)/height)**2));
+    }
+    const evidence=mouthEvidence(cut,previous);
+    previous=cut;
+    return {t,cut,...evidence};
+  });
+  const job={kind:"final",id:"p3",reason:"pause",standalone:true,frames,
+    lastMotion:1.52,onsetWall:90,endpointWall:1610};
+  const blank={text:"",words:[],elapsed:17};
+  const quality=windowQuality(frames);
+  assert.equal(quality.ok,true);
+  const evidence=blankReadingEvidence(job,blank,quality);
+  assert.ok(validSignature(evidence.signature));
+  assert.equal(evidence.end,job.lastMotion);
+  assert.equal(evidence.endedAt,job.endpointWall);
+  assert.deepEqual(evidence.words,[]);
+  assert.equal(evidence.phraseId,job.id);
+  assert.ok(blankReadingEvidence({...job,reason:"manual"},blank,quality));
+  for(const change of [{cap:true},{standalone:false},{kind:"draft"},{kind:"endpoint"},
+    {reason:"tracking loss"},{reason:"camera gap"},{reason:"session end"},{reason:"capacity"}]){
+    assert.equal(blankReadingEvidence({...job,...change},blank,quality),null);
+  }
+  for(const reading of [{...blank,text:"yes"},{...blank,rawText:"yes"},
+    {...blank,words:[{text:"yes",start:10,end:11}]},{...blank,reviewCandidate:{text:"yes"}}]){
+    assert.equal(blankReadingEvidence(job,reading,quality),null);
+  }
+  for(const bad of [{detailHold:true},{multi:true},{cut:null}]){
+    const changed=frames.map((f,i)=>i===11?{...f,...bad}:f);
+    assert.equal(blankReadingEvidence({...job,frames:changed},blank,windowQuality(changed)),null);
+  }
+  const still=frames.map(f=>({...f,motion:0,cut:frames[0].cut}));
+  assert.equal(blankReadingEvidence({...job,frames:still},blank,windowQuality(still)),null);
+  // Repeated static crops also fail signature extraction after a spurious motion trigger.
+  assert.equal(blankReadingEvidence({...job,frames:still},blank,quality),null);
 });
