@@ -1,0 +1,7 @@
+.voice-setup .setup-card{overflow-wrap:anywhere}
+.voice-setup input[type=file]{padding:7px}
+.voice-setup input::file-selector-button{margin-right:8px;padding:6px 10px;border:1px solid var(--rim);border-radius:5px;background:var(--paper);color:var(--ink)}
+.voice-setup .preview-words{padding:14px 16px;border-radius:8px;background:var(--night);color:#eef5e6}
+.voice-setup audio:not([hidden]){display:block;width:100%;margin:12px 0}
+.voice-setup .text{padding-inline:0;margin-right:12px;text-align:left}
+.voice-setup .notice.error{color:#923b24}

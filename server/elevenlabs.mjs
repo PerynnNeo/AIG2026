@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import { ApiError, json, readBody } from './http.mjs';
 
 const MAX_SAMPLE = 12 * 1024 * 1024;
 const MAX_TEXT = 500;
 const PROVIDER = 'https://api.elevenlabs.io/v1';
+const revision = profile => createHash('sha256').update(profile.id).digest('base64url');
 const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id);
 const unsupported = () => new ApiError(415, 'content_type', 'Choose a supported audio file.');
 const formats = new Map(Object.entries({
@@ -67,7 +69,8 @@ export function createVoiceService({ apiKey, defaultVoice, profileStore, fetchIm
   function view(profile, configuredVoice) {
     const source = profile ? 'clone' : configuredVoice ? 'configured' : 'none';
     return { configured: Boolean(apiKey), source, ready: Boolean(apiKey && source !== 'none' && !profile?.needsCheck),
-      requiresVerification: Boolean(profile?.needsCheck), canDelete: Boolean(profile), name: profile?.name || (configuredVoice ? 'Configured voice' : '') };
+      requiresVerification: Boolean(profile?.needsCheck), canDelete: Boolean(profile), name: profile?.name || (configuredVoice ? 'Configured voice' : ''),
+      confirmed: profile?.confirmed === true, revision: profile ? revision(profile) : null };
   }
   async function request(endpoint, options = {}) {
     const headers = { ...options.headers, 'xi-api-key': apiKey };
@@ -140,6 +143,10 @@ export function createVoiceService({ apiKey, defaultVoice, profileStore, fetchIm
     let body;
     try { body = JSON.parse(bytes.toString('utf8')); }
     catch { throw new ApiError(400, 'invalid_json', 'The phrase must be valid JSON.'); }
+    if ((body?.revision && (!profile || body.revision !== revision(profile))) ||
+        (body?.confirmedOnly === true && !profile?.confirmed)) {
+      throw new ApiError(409, 'voice_changed', 'Your confirmed voice changed. Reopen Live to load the current voice.');
+    }
     const text = typeof body?.text === 'string' ? body.text.trim() : '';
     if (!text || Array.from(text).length > MAX_TEXT) throw new ApiError(400, 'invalid_text', 'Enter a phrase of 1 to 500 characters.');
     if (res.destroyed) return;
@@ -167,12 +174,29 @@ export function createVoiceService({ apiKey, defaultVoice, profileStore, fetchIm
     res.end(audio);
   }
 
+  async function select(req, res, owner, profile, configuredVoice, checkSession) {
+    const confirm = req.method === 'POST';
+    if (confirm) {
+      const input = await readBody(req, 1024);
+      checkSession();
+      if (!apiKey || !profile || profile.needsCheck || input.toString('utf8') !== revision(profile)) {
+        throw new ApiError(409, 'voice_changed', 'Check the voice status and preview the current clone before confirming it.');
+      }
+    }
+    if (profile && Boolean(profile.confirmed) !== confirm) {
+      profile = { ...profile, confirmed: confirm };
+      await profileStore.put(owner, profile);
+    }
+    json(res, 200, view(profile, configuredVoice));
+  }
+
   return async function voice(req, res, pathname, owner, firstOwner, checkSession) {
     const statusOnly = pathname === '/api/voice/status' && req.method === 'GET';
     const cloning = pathname === '/api/voice/clone' && req.method === 'POST';
     const deleting = pathname === '/api/voice/clone' && req.method === 'DELETE';
     const speaking = pathname === '/api/voice/speak' && req.method === 'POST';
-    if (!statusOnly && !cloning && !deleting && !speaking) throw new ApiError(404, 'not_found', 'Unknown voice operation.');
+    const selecting = pathname === '/api/voice/selection' && ['POST','DELETE'].includes(req.method);
+    if (!statusOnly && !cloning && !deleting && !speaking && !selecting) throw new ApiError(404, 'not_found', 'Unknown voice operation.');
     const configuredVoice = firstOwner ? defaultVoice : '';
     if (active.has(owner) || running >= 8) throw new ApiError(409, 'busy', 'A voice operation is in progress. Try again when it finishes.');
     active.add(owner);
@@ -183,6 +207,8 @@ export function createVoiceService({ apiKey, defaultVoice, profileStore, fetchIm
       if (statusOnly) {
         const current = await refresh(owner, profile);
         json(res, 200, view(current,configuredVoice));
+      } else if (selecting) {
+        await select(req, res, owner, profile, configuredVoice, checkSession);
       } else {
         if (!apiKey) throw new ApiError(503, 'not_configured', 'Add ELEVENLABS_API_KEY to the local .env file and select Check status.');
         if (cloning) await create(owner, req, res, profile,checkSession);

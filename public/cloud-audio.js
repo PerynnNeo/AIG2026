@@ -1,12 +1,23 @@
 import {accountHeaders} from './account-api.js';
-export async function requestCloudAudio(text, signal) {
-  const status = await fetch("/api/voice/status", {signal, headers:accountHeaders(), cache:"no-store"});
-  if (!status.ok) throw Error("Could not reach the Rentak voice server.");
-  const profile = await status.json();
+export async function requestVoiceProfile(path = 'status', options = {}) {
+  const response = await fetch('/api/voice/' + path, {
+    ...options, headers:accountHeaders(options.headers), credentials:'same-origin', cache:'no-store'
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw Error(data?.error || 'Could not reach the Rentak voice server.');
+  return data;
+}
+
+export async function requestCloudAudio(text, signal, {revision, confirmedOnly} = {}) {
+  const profile = await requestVoiceProfile('status', {signal});
   if (profile.requiresVerification) throw Error("Verify this clone with ElevenLabs before using it.");
-  if (!profile.ready) throw Error("Set up an ElevenLabs voice in Voice & call setup first.");
+  if (!profile.ready) throw Error("Set up an ElevenLabs voice on the Voice setup page first.");
+  if ((revision && profile.revision !== revision) || (confirmedOnly && !profile.confirmed)) {
+    throw Error('Your voice selection changed. Reopen Voice setup to review it.');
+  }
   const response = await fetch("/api/voice/speak", {
-    method:"POST", headers:accountHeaders({"Content-Type":"application/json"}), body:JSON.stringify({text}), signal
+    method:"POST", headers:accountHeaders({"Content-Type":"application/json"}),
+    body:JSON.stringify({text, revision, confirmedOnly}), signal
   });
   if (!response.ok) {
     const failure = await response.json().catch(() => ({}));

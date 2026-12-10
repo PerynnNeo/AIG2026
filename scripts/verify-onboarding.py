@@ -133,7 +133,7 @@ def exercise(origin, shots):
                 if i < 17:
                     expect(page.locator("#reading-count")).to_have_text(f"{i+1} of 18")
             expect(page.locator("#complete")).to_be_visible()
-            expect(page.locator("#enter-app")).to_have_attribute("href", "/live.html")
+            expect(page.locator("#enter-app")).to_have_attribute("href", "/voice-setup.html?next=%2Flive.html")
             examples = saved(page)
             assert len(examples) == 18
             assert len({s["id"] for s in examples}) == 18
@@ -141,7 +141,10 @@ def exercise(origin, shots):
             assert len(labels) == 9
             assert all(sum(s["text"] == label for s in examples) == 2 for label in labels)
             page.locator("#enter-app").click()
+            expect(page.get_by_role("heading", name="Choose your voice")).to_be_visible()
+            page.locator("#use-default").click()
             expect(page.locator("#start")).to_be_visible()
+            expect(page.locator("#voice-provider")).to_have_value("device")
             page.goto(origin + "/onboarding.html?manage=1")
             page.locator("#reset-readings").click()
             page.locator("#keep-readings").click()
@@ -160,8 +163,13 @@ def exercise(origin, shots):
             screenshot(small, shots, "mobile-account.png")
             register(small, "Typing Test")
             small.locator("#use-typing").click()
-            expect(small.locator("#enter-app")).to_have_attribute("href", "/live.html#type")
+            expect(small.locator("#enter-app")).to_have_attribute("href", "/voice-setup.html?next=%2Flive.html%23type")
             assert not saved(small)
+            small.locator("#enter-app").click()
+            expect(small.get_by_role("heading", name="Choose your voice")).to_be_visible()
+            assert small.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            small.locator("#use-default").click()
+            expect(small).to_have_url(origin + "/live.html#type")
             small.goto(origin + "/onboarding.html?manage=1")
             small.locator("#manage-calibrate").click()
             expect(small.locator("#begin-readings")).to_be_disabled()

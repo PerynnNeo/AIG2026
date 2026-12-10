@@ -13,7 +13,7 @@ button,.file-label{min-height:40px;border:1px solid transparent;border-radius:7p
 
 
 /* Keep opt-in speech controls and the recorded-clip input within the private operator view. */
-.panel select, #cloud-settings input:not([type=checkbox]):not([type=file]) {box-sizing:border-box;max-width:100%;border:1px solid #a9bfac;border-radius:6px;padding:.55rem;background:white;color:var(--ink);font:inherit}
+.panel select {box-sizing:border-box;max-width:100%;border:1px solid #a9bfac;border-radius:6px;padding:.55rem;background:white;color:var(--ink);font:inherit}
 #predictive-enabled {display:block;width:100%;margin:.4rem 0}
 .replay-tools .file-label {margin:.45rem .6rem .4rem 0}
 [hidden] {display:none!important}

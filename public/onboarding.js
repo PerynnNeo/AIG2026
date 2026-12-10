@@ -1,26 +1,12 @@
 import {ONBOARDING_STEPS, PARAGRAPH} from "./onboarding-plan.js";
 import {createOnboardingCapture} from "./onboarding-capture.js";
 import {bindCameraPicker} from "./camera-picker.js";
+import {appDestination} from "./app-destination.js";
 
 const $=id=>document.getElementById(id);
 const views=["auth","intro","practice","complete"];
 const params=new URLSearchParams(location.search);
 const changeKey="rentak.account.changed.v1";
-const appPages=new Set(["/","/index.html","/live.html","/sentence.html","/communication.html","/wearable.html","/handover.html","/audience.html"]);
-function destination(){
-  const home=account?.mode==="typing"?"/live.html#type":"/live.html";
-  const next=params.get("next");
-  if(next){
-    try{
-      const url=new URL(next,location.origin);
-      if(url.origin===location.origin && !url.username && !url.password && appPages.has(url.pathname)){
-        if(["/","/index.html","/live.html"].includes(url.pathname) && !url.hash && !url.search)return home;
-        return url.pathname+url.search+url.hash;
-      }
-    }catch{ /* Open Live if the original link is unavailable. */ }
-  }
-  return home;
-}
 
 let account=null,view=null,login=false,busy=false;
 let camera=null,preview="off",taking=false,pending=null,refreshCameras=null;
@@ -91,7 +77,7 @@ function showIntro(){
   $("use-typing").textContent=account.mode==="typing"?"Continue using typing":"Use typing instead";
   show("intro","intro-title");
 }
-function showSummary(manage=false){
+function showSummary(manage=false,offerVoice=false){
   const saved=account.completedSteps, total=ONBOARDING_STEPS.length;
   $("complete-title").textContent=manage?"Your Rentak account":account.mode==="calibrated"?"Your reader is ready":"You’re ready to type";
   $("summary").textContent=account.mode==="calibrated"?
@@ -103,9 +89,11 @@ function showSummary(manage=false){
   $("manage-calibrate").textContent=saved?"Resume camera readings":"Set up camera readings";
   $("reset-tools").hidden=!manage||saved===0;
   toggleReset(false);
-  $("enter-app").href=destination();
-  const next=destination();
-  $("enter-app").textContent=next==="/live.html#type"?"Open typed replies":next==="/live.html"?"Open Live session":"Continue to Rentak";
+  const requested=params.get("next");
+  const next=appDestination(requested,account.mode);
+  const voiceSetup=offerVoice||requested==="/voice-setup.html";
+  $("enter-app").href=voiceSetup?"/voice-setup.html?next="+encodeURIComponent(next):next;
+  $("enter-app").textContent=voiceSetup?"Continue to voice setup":next==="/live.html#type"?"Open typed replies":next==="/live.html"?"Open Live session":"Continue to Rentak";
   show("complete","complete-title");
 }
 function routeAccount(){
@@ -169,7 +157,7 @@ $("sign-out").onclick=()=>accountAction(async()=>{
 $("use-typing").onclick=()=>accountAction(async()=>{
   stopPreview();
   const result=await request("typing",{method:"POST",owner:account.id});
-  account=result.account;notifyTabs();showSummary();
+  account=result.account;notifyTabs();showSummary(false,true);
 });
 $("manage-calibrate").onclick=()=>{announce("");$("consent").checked=false;showIntro();};
 $("consent").onchange=()=>{$("begin-readings").disabled=busy||!$("consent").checked;};
@@ -295,7 +283,7 @@ $("save").onclick=()=>accountAction(async()=>{
   const {account:updated}=await request("calibration",{method:"POST",owner:account.id,body:{...pending,confirmed:true}});
   account=updated;pending=null;
   if(account.mode==="calibrated"){
-    stopPreview();notifyTabs();showSummary();return;
+    stopPreview();notifyTabs();showSummary(false,true);return;
   }
   describeStep();updateControls();
   $("take-status").textContent=preview==="ready"?"Reading saved. Start a take for the next prompt.":"Reading saved. Open the camera for the next prompt.";

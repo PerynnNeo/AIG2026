@@ -1,4 +1,4 @@
-import { bindCloudVoice } from './cloud-voice-setup.js';
+import { requestVoiceProfile } from './cloud-audio.js';
 const el = id => document.getElementById(id);
 function referenceStore(mode, action) {
   return new Promise((resolve, reject) => {
@@ -30,21 +30,23 @@ export function bindVoiceSetup(output) {
     el("route-note").classList.toggle("error", isError);
   };
   let liveFile=null, selection=0, previewing=false, activating=false, picking=false;
-  const cloud = bindCloudVoice(output, note);
+  let manuallySelected = false;
+  let loadingPreference = Boolean(globalThis.rentakAccount?.id);
   function render(s=output.getState()) {
     el("voice-provider").value = s.provider;
     el("local-settings").hidden = s.provider !== "local";
     el("device-settings").hidden = s.provider !== "device";
-    el("cloud-settings").hidden = s.provider !== "cloud";
+    el("cloud-option").disabled = !s.cloudReady;
     el("room-route").hidden = !s.audienceOpen;
     el("call-route").textContent = s.audienceOpen ? "Focus Audience tab" : "Open call tab";
     if (s.audienceOpen) route(s.audienceArmed ? "Audience tab connected and ready for audio." : "In the Audience tab, select Enable audio.");
 
     el("voice-toggle").setAttribute("aria-pressed",String(s.enabled));
+    el("voice-toggle").disabled = loadingPreference;
     el("voice-mode").textContent=s.enabled?"Stop voice":"Enable voice";
     el("enable").textContent=s.enabled?"Turn off automatic voice":"Enable automatic voice";
-    el("enable").disabled=!s.providerReady||picking||(activating&&!s.enabled);
-    el("test-voice").disabled=!s.providerReady||picking||previewing||activating;
+    el("enable").disabled=loadingPreference||!s.providerReady||(s.provider==='local'&&picking)||(activating&&!s.enabled);
+    el("test-voice").disabled=loadingPreference||!s.providerReady||(s.provider==='local'&&picking)||previewing||activating;
     el("remember").disabled=!s.hasReference||picking;
     el("forget").hidden=!s.hasReference;
     el("ref").disabled=!el("voice-consent").checked||picking;
@@ -99,17 +101,12 @@ export function bindVoiceSetup(output) {
     if (chosen) select.value = chosen.voiceURI;
     render();
   }
-  el("voice-provider").onchange = async event => {
+  el("voice-provider").onchange = event => {
     const provider = event.target.value;
+    manuallySelected = true;
     output.selectProvider(provider);
     if (provider === "device") refreshDevices();
-    if (provider === "cloud") await cloud.refresh();
     note("Preview the selected voice or enable automatic speech.");
-  };
-  el("cloud-disconnect").onclick = () => {
-    output.selectProvider("local");
-    cloud.disconnect();
-    note("Cloud voice disconnected from playback. You can reconnect or delete a personal clone in ElevenLabs settings.");
   };
   el("device-speaker").onchange = event => output.setDeviceVoice(event.target.value);
   window.speechSynthesis?.addEventListener?.("voiceschanged",refreshDevices);
@@ -181,7 +178,16 @@ export function bindVoiceSetup(output) {
     }catch(e){if(token===selection&&picking)note("The saved recording could not be restored. Choose it again.",true);}
     finally{if(token===selection){picking=false;render();}}
   })();
-  render();
+  output.selectProvider('device');
+  refreshDevices();
+  if (loadingPreference) {
+    void requestVoiceProfile('status', {signal:AbortSignal.timeout(5000)}).then(profile => {
+      const confirmed = profile.source === 'clone' && profile.confirmed;
+      output.setCloudReady(profile.ready && (confirmed || profile.source === 'configured'), false, confirmed ? profile.revision : undefined);
+      if (confirmed && profile.ready && !manuallySelected && !output.getState().enabled) output.selectProvider('cloud');
+    }).catch(() => { /* Default synthetic speech is available without the cloud service. */ })
+      .finally(() => { loadingPreference = false; render(); });
+  }
   if (location.hash === "#voice-setup") open();
   window.addEventListener("hashchange", () => { if (location.hash === "#voice-setup") open(); });
   return {open,render,note};
