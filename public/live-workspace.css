@@ -78,7 +78,7 @@ main:focus { outline: none; }
   letter-spacing: -.055em;
 }
 .titlebar p { margin: 7px 0 0; font-size: .96rem; line-height: 1.45; color: var(--muted); }
-#setup, .controls button, .stage-tools button, .reply-tools summary, .quick-cue, .history h2, .stage-head h2 {
+#setup, .controls button, .stage-tools button, .typed-reply summary, .history h2, .stage-head h2 {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -157,25 +157,25 @@ main:focus { outline: none; }
 #start { background: #112c55; color: #ffffff; border-color: #132f54; }
 #start:hover { background: #1e406e; }
 #start .icon { width: 15px; height: 15px; }
-.controls .voice-toggle { margin-left: 0; background: #fff; color: #1e385d; }
+.controls .voice-toggle { margin-left: 0; border-color: #bac9dd; background: #fff; color: #1e385d; }
 .controls .voice-toggle[aria-pressed="true"] { background: #eef3fc; border-color: #a4bad9; }
 #stop::before { content: ""; width: 9px; height: 9px; border-radius: 2px; background: currentColor; }
 .transport :is(.notice,.small) { margin: 10px 0 0; font-size: .82rem; }
 .transport [role=status]:empty { display: none; }
 .transport #session-status:not(.error) { color: #51627b; }
 
-.reply-tools { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 10px; }
-.reply-tools > *, .word-repair, .history { min-width: 0; }
-.typed-reply, .quick-cue { margin: 0; color: var(--ink); background: white; border: 1px solid var(--rim); border-radius: 11px; }
-.typed-reply { padding: 0; }
-.reply-tools summary, .quick-cue { gap: 10px; min-height: 54px; padding: 9px 14px; width: 100%; font-size: .9rem; font-weight: 620; text-decoration: none; color: var(--ink); }
-.reply-tools summary { list-style: none; }
-.reply-tools summary::-webkit-details-marker { display: none; }
-.reply-tools summary > .icon, .quick-cue > .icon { margin-left: auto; width: 14px; height: 14px; color: var(--muted); }
+.typed-reply, .word-repair, .history { min-width: 0; }
+.typed-reply { margin: 0; padding: 0; color: var(--ink); background: white; border: 1px solid var(--rim); border-radius: 11px; }
+.typed-reply textarea, .typed-reply .outline { border-color: #bac9dd; background: #fff; }
+.live-page .primary:hover:enabled { background: #1e406e; }
+.typed-reply summary { gap: 10px; min-height: 54px; padding: 9px 14px; width: 100%; font-size: .9rem; font-weight: 620; text-decoration: none; color: var(--ink); }
+.typed-reply summary { list-style: none; }
+.typed-reply summary::-webkit-details-marker { display: none; }
+.typed-reply summary > .icon { margin-left: auto; width: 14px; height: 14px; color: var(--muted); }
 .tool-icon { display: inline-grid; flex: none; width: 31px; height: 31px; place-items: center; background: #edf3fd; border-radius: 8px; color: #244772; }
-.quick-cue .tool-icon { background: #eaf1ff; color: #39577f; }
-.reply-tools :is(summary,.quick-cue):hover { background: #f5f8fd; border-radius: 10px; }
-.reply-tools:has(details[open]) { grid-template-columns: 1fr; }
+
+.typed-reply summary:hover { background: #f5f8fd; border-radius: 10px; }
+
 .typed-reply[open] { padding: 0 16px 12px; }
 .typed-reply[open] summary { padding-inline: 0; border-bottom: 1px solid var(--rim); border-radius: 0; }
 .typed-reply[open] summary > .icon { transform: rotate(180deg); }
@@ -206,11 +206,11 @@ main:focus { outline: none; }
   .mast nav a:focus-visible { outline-offset: 1px; }
   .layout { grid-template-columns: minmax(0, 1fr) minmax(270px, 32%); gap: 13px; }
   main.shell { padding: 25px 16px 0; }
-  .reply-tools { grid-template-columns: 1fr; gap: 8px; }
+
 }
 @media (min-width: 761px) and (max-width: 870px) {
   .layout { grid-template-columns: 1fr; }
-  .reply-tools { grid-template-columns: 1fr 1fr; }
+
 }
 @media (max-width: 870px) {
   .tools-jump { display: inline-flex; align-items: center; gap: 4px; min-height: 38px; font-size: .84rem; font-weight: 600; }
@@ -241,12 +241,12 @@ main:focus { outline: none; }
   .stage-foot { padding-top: 6px; }
   .stage-tools { gap: 2px 11px; }
   .transport { padding: 14px; }
-  .reply-tools { gap: 8px; }
-  .reply-tools summary, .quick-cue { min-height: 50px; padding: 8px 10px; gap: 7px; font-size: .84rem; }
+
+  .typed-reply summary { min-height: 50px; padding: 8px 10px; gap: 7px; font-size: .84rem; }
   .foot { margin-top: 16px; }
 }
 @media (max-width: 430px) {
-  .reply-tools { grid-template-columns: 1fr; }
+
   .controls button { padding: 9px 11px; }
   .stage-foot { display: grid; gap: 2px; }
 }

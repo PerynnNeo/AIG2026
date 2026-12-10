@@ -90,7 +90,7 @@ async function addFile(file, info) {
   if (result.accepted && info.cue !== negative && info.provenance === 'Recorded sensor data') {
     const link = el('review');
     link.href = 'communication.html#wearable=' + encodeURIComponent(result.cue);
-    link.textContent = 'Review “' + labels.get(result.cue) + '” in the phrasebook';
+    link.textContent = 'Review “' + labels.get(result.cue) + '”';
     el('handoff').hidden = false;
   }
   return result.accepted ? 'Matched ' + labels.get(result.cue) + '.' : 'Rejected · ' + result.reason + '.';
@@ -143,4 +143,4 @@ el('download').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(url), 15000);
 };
 chooseCues(); render();
-if (!cues.length) note('There are no available cue phrases. Open your personal phrasebook outside a loan session to add cues.', true);
+if (!cues.length) note('No saved cues are available for this study. End any active loan session before opening the study.', true);

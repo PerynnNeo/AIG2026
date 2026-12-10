@@ -599,8 +599,8 @@ function drawTrace(value){
   traceValues.push(Number.isFinite(value)?Math.max(0,value):0);if(traceValues.length>80)traceValues.shift();
   const c=el("trace"),g=c.getContext("2d");g.clearRect(0,0,c.width,c.height);
   const floor=c.height-5,scale=Math.max(8,...traceValues)*1.08;
-  g.strokeStyle="#a6bca6";g.beginPath();g.moveTo(0,floor);g.lineTo(c.width,floor);g.stroke();
-  g.strokeStyle="#267455";g.lineWidth=2;g.beginPath();
+  g.strokeStyle="#a4b4cd";g.beginPath();g.moveTo(0,floor);g.lineTo(c.width,floor);g.stroke();
+  g.strokeStyle="#365d9e";g.lineWidth=2;g.beginPath();
   traceValues.forEach((n,i)=>{const x=(80-traceValues.length+i)*c.width/80,y=floor-(floor-4)*Math.min(1,n/scale);if(!i)g.moveTo(x,y);else g.lineTo(x,y);});
   g.stroke();
 }

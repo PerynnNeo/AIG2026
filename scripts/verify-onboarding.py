@@ -224,9 +224,9 @@ def exercise(origin, shots):
                     screenshot(page, shots, "laptop-longest-prompt.png")
                 if step == mute_step:
                     muted = True
-                    page.locator("#practice-settings summary").click()
+                    page.locator("#practice-settings > summary").click()
                     page.locator("#sound").uncheck()
-                    page.locator("#practice-settings summary").click()
+                    page.locator("#practice-settings > summary").click()
                 if i == 0:
                     page.set_viewport_size({"width": 390, "height": 844})
                 page.locator("#record").click()
@@ -293,9 +293,9 @@ def exercise(origin, shots):
             expect(alternate.locator("#setup-roadmap")).to_be_hidden()
             alternate.locator("#show-completion-roadmap").click()
             alternate.locator("#roadmap-voice-link").click()
-            expect(alternate.locator("#continue-without-clone")).to_have_attribute("href", "/sentence.html")
+            expect(alternate.locator("#continue-without-clone")).to_have_attribute("href", "/live.html")
             alternate.locator("#continue-without-clone").click()
-            expect(alternate).to_have_url(origin + "/sentence.html")
+            expect(alternate).to_have_url(origin + "/live.html")
             alternate.close()
             # A previously calibrated account may have finished the original
             # 18-step plan and still be eligible for optional everyday words.

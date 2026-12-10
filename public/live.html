@@ -13,9 +13,6 @@
 <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
   <defs>
     <symbol id="i-session" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M7 12h2l2-4 2 8 2-4h2"/></symbol>
-    <symbol id="i-rehearsal" viewBox="0 0 24 24"><path d="M19.5 10a7.5 7.5 0 1 0 .1 4M20 4v6h-6"/><path d="m10.5 9 4 3-4 3z"/></symbol>
-    <symbol id="i-cues" viewBox="0 0 24 24"><rect x="4" y="6" width="13" height="15" rx="2"/><path d="M8 3h10a2 2 0 0 1 2 2v12M8 14h1l1-3 1.5 6 1.5-3"/></symbol>
-    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Z M12 6v14"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.9 2.1c-1.1.7-1.4 1.3-1.4 2.4m0 3h.01"/></symbol>
     <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h4m4 0h8M4 17h8m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></symbol>
@@ -30,9 +27,7 @@
     <symbol id="i-audio" viewBox="0 0 24 24"><path d="m11 5-6 4H2.5v6H5l6 4zM15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 4.5 20 12 7.5 19.5z" fill="currentColor" stroke-width="1.5"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
-    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
     <symbol id="i-external" viewBox="0 0 24 24"><path d="M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M14 3h7v7m0-7-10 10"/></symbol>
-    <symbol id="i-learn-cue" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4zM8 10h2l1-2 2 4 1-2h2"/></symbol>
     <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="14" rx="2.5"/><path d="M12 18v3m-4 0h8"/></symbol>
     <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="m14 5 5 5M4 20l5-1L20 8a2 2 0 0 0-5-5L4 14z"/></symbol>
@@ -112,7 +107,6 @@
 <div class="buttons"><button type="button" class="primary" id="repair-show" disabled>Show corrected caption</button><button type="button" class="outline" id="repair-speak" disabled>Show &amp; speak correction</button></div></div>
 <p class="small" id="repair-status" role="status"></p></section>
 <p class="notice" id="repair-notice" role="status" hidden></p>
-<div class="reply-tools">
 <details id="typed-reply" class="panel typed-reply">
   <summary><span class="tool-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard"></use></svg></span>Type a reply <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg></summary>
 <label for="typed-words" class="label">Your words</label>
@@ -122,8 +116,6 @@
 <button type="button" class="stop" id="typed-stop" hidden>Stop reply</button>
 <button type="button" class="text" id="typed-new" hidden>New reply</button></div>
 <p class="small" role="status" id="typed-status">Your draft is private until you show or speak it.</p></details>
-<a class="quick-cue" href="index.html#quick"><span class="tool-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-learn-cue"></use></svg></span>Use a quick word cue <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow"></use></svg></a>
-</div>
 <section class="panel history" aria-labelledby="history-title">
   <div class="panelhead"><h2 id="history-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-transcript"></use></svg>Session transcript</h2><span id="phrase-count">0 phrases</span></div>
   <div id="history-empty" class="history-empty"><span class="empty-transcript"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lines"></use></svg></span><p>Your finished phrases will appear here.</p></div>
@@ -231,7 +223,7 @@
   </div>
 </details>
 </aside></div>
-<footer class="foot"><a href="communication.html#clinic">Clinic setup</a><a href="wearable.html">Wearable study</a><a href="sentence.html">Practise a single sentence</a></footer>
+<footer class="foot"><a href="communication.html#clinic">Clinic setup</a><a href="wearable.html">Wearable study</a></footer>
 </main>
 <section id="projector" role="dialog" aria-modal="true" aria-label="Audience view" hidden>
   <div class="aud-top">

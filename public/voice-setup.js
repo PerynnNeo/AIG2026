@@ -99,7 +99,7 @@ el('generate-preview').onclick = () => void operate(generatePreview);
 el('refresh-cloud').onclick = refresh;
 el('confirm-voice').onclick = () => void operate(async () => {
   await requestVoiceProfile('selection', {method:'POST', body:profile.revision});
-  continueWith('cloud');
+  continueWith('cloud-clone');
 });
 el('use-default').onclick = () => void operate(async () => {
   if (profile?.confirmed) await requestVoiceProfile('selection', {method:'DELETE', body:profile.revision});

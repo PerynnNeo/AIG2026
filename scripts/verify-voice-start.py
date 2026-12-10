@@ -118,6 +118,15 @@ def check(browser, origin):
         page.evaluate('testFinal("My cloud voice", null)')
     assert paid == ["my cloud voice"]
     assert not page.evaluate("voiceRequests.length")
+    # Removing the selected clone can reveal an owner-configured server voice.
+    # An existing Live preference must never send that conversation to the other voice.
+    cloud.update(source="configured", ready=True, confirmed=False, revision=None)
+    page.reload()
+    start.click()
+    expect(page.locator("#live-voice-status")).to_contain_text("unavailable")
+    expect(toggle).to_have_attribute("aria-pressed", "false")
+    page.evaluate('testFinal("Private after a voice change", null)')
+    assert paid == ["my cloud voice"]
     ctx.close()
 
     # A fresh account starts without an installed voice list. Discovery may finish

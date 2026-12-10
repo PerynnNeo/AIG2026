@@ -14,18 +14,19 @@ def main():
         ])
         page = browser.new_page()
         authorize(page.context, origin)
-        page.goto(origin + "/sentence.html")
-        page.locator("#prepare").click()
+        page.goto(origin + "/live.html")
+        page.get_by_text("Reader timing", exact=True).click()
+        page.locator("#warm-reader").click()
         previous = ""
         for _ in range(480):
             page.wait_for_timeout(1000)
-            message = page.locator("#reader-status").inner_text()
+            message = page.locator("#warm-status").inner_text()
             if message != previous:
                 print(message, flush=True)
                 previous = message
-            if "25-frame model check passed" in message:
+            if "Reader prepared in" in message:
                 break
-            if "could not finish" in message:
+            if page.locator("#warm-reader").inner_text() == "Prepare reader without camera":
                 raise RuntimeError(message)
         else:
             raise TimeoutError("The model check did not finish within eight minutes.")

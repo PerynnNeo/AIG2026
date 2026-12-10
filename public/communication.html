@@ -207,7 +207,7 @@ dialog::backdrop{background:#142d2a70}.dialog-close{margin-left:auto}.dialog-bod
   <nav class="dock" id="dock" aria-label="Mobile navigation"></nav>
   <div id="announce" class="sr" role="status" aria-live="polite"></div>
   <dialog id="dialog" aria-labelledby="dialog-title"><div id="dialog-body"></div></dialog>
-  <noscript>Enable JavaScript to use the phrasebook and communication controls.</noscript>
+  <noscript>Enable JavaScript to use the clinic and loan controls.</noscript>
   <script src="cue-vocabulary.js"></script>
   <script>(() => {
 "use strict";
@@ -217,9 +217,9 @@ const TRIAL_KEY = "silent-speech.wireframe.observed.v1";
 const groups = ["Hawker", "Everyday", "Travel"];
 const languages = {"en-SG":"English", "zh-SG":"Mandarin", "ms-SG":"Malay", "ta-SG":"Tamil"};
 const seed = freshDefaultCues();
-const menu = [
-  {id:"speak", label:"Speak", icon:"chat"}, {id:"book", label:"Phrasebook", icon:"book"},
-  {id:"studio", label:"Cue studio", icon:"tune"}, {id:"clinic", label:"Clinic setup", icon:"case"},
+const loanMenu = [{id:"speak", label:"Speak", icon:"chat"}, {id:"book", label:"Loan messages", icon:"book"}];
+const teamMenu = [
+  {id:"clinic", label:"Clinic setup", icon:"case"},
   {id:"lab", label:"Test lab", icon:"chart"}
 ];
 const defaultPrefs = {large:false, home:"Hawker"};
@@ -304,12 +304,15 @@ function navButton(item,active,location) {
 }
 function drawNav() {
   const current=area();
-  const brand=`<button class="brand" type="button" data-act="nav" data-to="speak" aria-label="Rentak, go to Speak">${mark()}<span>Rentak</span></button>`;
-  const support=loan?[]:menu.slice(3);
-  el("rail").innerHTML=brand+'<div class="rail-label">Personal tools</div><nav class="rail-set" aria-label="Personal tools">'+menu.slice(0,3).map(i=>navButton(i,current,"rail")).join("")+'</nav><div class="rail-support">'+(loan?linkButton("end-loan","Finish loan session","case"):'<div class="rail-label">Team tools</div><nav class="rail-set" aria-label="Team tools">'+support.map(i=>navButton(i,current,"rail")).join("")+'</nav>')+'</div><div class="rail-foot">'+(loan?"":'<a href="live.html">Live conversation</a>')+'</div>';
-  el("topbar").innerHTML=`<div class="top-left">${brand}<span class="device-label desktop-only">${icon(loan?"case":"device")}${loan?"Loan handset":"Personal device"}</span></div><div class="top-right">${tag(loan?"Loan session":"Personal phrases","outline")}<button class="sm-action" data-act="large" aria-label="Larger text" aria-pressed="${profile().prefs.large}">${icon("type")}<span class="desktop-only">Larger text</span></button></div>`;
-  const mobile=menu.slice(0,3).map((i,n)=>navButton({...i,label:["Speak","Phrases","Studio"][n]},current,"dock")).join("");
-  el("dock").innerHTML=mobile+`<button type="button" data-act="tools" aria-label="More tools" class="${["clinic","lab"].includes(current)?"active":""}">${icon("more")}<span>More</span></button>`;
+  const brand = loan ? `<button class="brand" type="button" data-act="nav" data-to="speak">${mark()}<span>Rentak</span></button>`
+    : `<a class="brand" href="live.html">${mark()}<span>Rentak</span></a>`;
+  const available = loan ? loanMenu : teamMenu;
+  const links = position => available.map(item=>navButton(item,current,position)).join("");
+  const endLoan = linkButton("end-loan","Finish loan session","case");
+  el("rail").innerHTML=brand+'<nav class="rail-set" aria-label="Session tools">'+links("rail")+'</nav><div class="rail-support">'+
+    (loan ? endLoan : '<a href="live.html">Live conversation</a>')+'</div>';
+  el("topbar").innerHTML=`<div class="top-left">${brand}</div><div class="top-right">${tag(loan?"Loan session":"Clinic tools","outline")}<button class="sm-action" data-act="large" aria-label="Larger text" aria-pressed="${profile().prefs.large}">${icon("type")}<span class="desktop-only">Larger text</span></button></div>`;
+  el("dock").innerHTML=links("dock") + (loan ? endLoan : "");
   document.body.classList.toggle("large",!!profile().prefs.large);
   if(!persistOK && !loan)el("topbar").querySelector(".top-right .tag").textContent="This tab only";
 }
@@ -331,7 +334,7 @@ function stopSpeech() {
   if("speechSynthesis" in window)window.speechSynthesis.cancel();
 }
 function safePage(id) {
-  const supported=["speak","review","repair","partner","compose","type","book","edit","studio","clinic","lab"];
+  const supported=["speak","review","repair","partner","compose","type","book","edit","clinic","lab"];
   if(!supported.includes(id))return "speak";
   if(loan && ["clinic","lab"].includes(id))return "speak";
   if(["review","partner"].includes(id) && !state.msg)return "speak";
@@ -341,6 +344,7 @@ function safePage(id) {
 }
 function navigate(to,{replace=false,pop=false}={}) {
   const next=safePage(to);
+  if(!loan && ["speak","book","edit"].includes(next)){location.assign("live.html");return;}
   if(state.page!==next){stopPreview();stopSpeech();state.cameraError="";}
   if(state.page==="lab" && next!=="lab")state.trial=null;
   state.page=next;closeDialog();
@@ -353,14 +357,10 @@ function navigate(to,{replace=false,pop=false}={}) {
 }
 
 
-function cameraPanel() {
-  if(loan) return '<section class="card"><h2>Communicate</h2><p>Choose a phrase or type the message you want to share.</p></section>';
-  return '<section class="card"><h2>Silent word input</h2><p>Capture a silent cue and inspect its measured movement and closest words.</p><a class="btn primary" href="./#live">Open word recognizer</a></section>';
-}
 function speakView() {
   const visible=phrases().filter(p=>p.group===state.homeGroup);
-  return head("Personal phrasebook","Speak","Mouth a saved cue, choose a phrase, or type a message.")+
-    `<div class="home-grid">${cameraPanel()}<section class="card"><div class="section-head"><h2>Quick phrases</h2>${linkButton("nav","View all","right",{to:"book"})}</div>
+  return head("Loan session","Speak","Choose a loan message or type the words you want to share.")+
+    `<div class="home-grid"><section class="card"><div class="section-head"><h2>Quick phrases</h2>${linkButton("nav","View all","right",{to:"book"})}</div>
     ${pills("home",state.homeGroup,groups)}<div class="phrases">${visible.length?visible.map(p=>phraseRow(p)).join(""):'<p class="empty">This context has no saved phrases.</p>'}</div></section>
     <button class="typed-shortcut" type="button" data-act="type-new">${icon("keyboard")}<span><strong>Type a message</strong><small>Write exactly what you want to say.</small></span><span class="end">${icon("right")}</span></button></div>`;
 }
@@ -401,9 +401,9 @@ function repairView() {
     `<div class="two-col"><section class="card"><div class="row-split"><h2>${ambiguous?"Possible messages":"No match"}</h2>${tag(state.sampleSource,"warn")}</div>
      <div class="notice warn">${ambiguous?"Two cues were too close to choose between.":"You can retry, use a saved phrase, or type."} Nothing has been spoken.</div>
      ${ambiguous?`<div class="repair-list">${state.candidates.map(phraseById).filter(Boolean).map(p=>phraseRow(p,"repair-pick")).join("")}</div>`:""}
-     <div class="actions">${button("retry","Retry cue","primary","repeat")}${button("nav","Phrasebook","secondary","book",{to:"book"})}</div>
+     <div class="actions">${button("retry","Retry cue","primary","repeat")}${button("nav","Loan messages","secondary","book",{to:"book"})}</div>
      ${linkButton("type-new","Type instead","keyboard")}</section>
-     <section class="card"><h2>Change a cue</h2><p class="lead">If the same pair keeps getting mixed up, practise both or choose a different mouth movement.</p>${linkButton("nav","Open cue studio","tune",{to:"studio"})}</section></div>`;
+     <section class="card"><h2>Change a cue</h2><p class="lead">If the same pair keeps getting mixed up, practise both or choose a different mouth movement.</p></section></div>`;
 }
 function partnerView(){
   return backBtn("review","Back to review")+head("For your conversation partner","Partner view")+
@@ -425,13 +425,13 @@ function bookList() {
     <div class="actions">${linkButton("pick","Review phrase","right",{id:p.id})}${linkButton("edit-phrase","Edit","pen",{id:p.id})}</div></article>`).join("");
 }
 function bookView(){
-  return head("Personal phrases","Phrasebook","Save a silent cue and the exact message it should say.",button("add-phrase","Add phrase","primary","plus"))+
+  return head("Loan session","Loan messages","Choose or edit a message for this loan.",button("add-phrase","Add phrase","primary","plus"))+
     `<div class="book-toolbar">${pills("book",state.bookGroup,["All",...groups])}<label class="filter-input"><span class="sr">Search phrases</span><input type="search" data-bind="search" id="phrase-search" value="${esc(state.query)}" placeholder="Search phrases"></label></div>
       <div class="book-grid" id="book-list">${bookList()}</div>`;
 }
 function editorView() {
   const p=phraseById(state.editorId)||{cue:"",message:"",group:state.homeGroup,lang:"en-SG",tapOnly:false};
-  return backBtn(state.editorFrom,state.editorFrom==="studio"?"Back to studio":"Back to phrasebook")+head("Phrase editor",state.editorId?"Edit phrase":"Add a phrase","Choose a short cue and write the exact words to share.")+
+  return backBtn(state.editorFrom,"Back to loan messages")+head("Phrase editor",state.editorId?"Edit phrase":"Add a phrase","Choose a short cue and write the exact words to share.")+
     `<form class="card form narrow" id="phrase-form"><label class="field">Silent cue<input type="text" id="edit-cue" required maxlength="40" value="${esc(p.cue)}" placeholder="e.g. kopi"></label>
     <label class="field">Full message<textarea id="edit-full" required maxlength="350" rows="2" placeholder="One kopi-o kosong, takeaway, please.">${esc(p.message)}</textarea></label>
     <div class="form-row"><label class="field">Context<select class="clean" id="edit-group">${selectOptions(groups,p.group)}</select></label>
@@ -441,12 +441,8 @@ function editorView() {
     <p class="helper">${loan?"Loan-session edits stay in this tab until the session ends.":"Personal phrases are stored in this browser when storage is available."}</p><p class="form-error" id="edit-err" role="status"></p>
     <div class="actions"><button type="submit" class="btn primary">${icon("check")}Save phrase</button>${button("nav","Cancel","secondary","",{to:state.editorFrom})}${p.id?button("remove-phrase","Delete phrase","secondary"):""}</div></form>`;
 }
-function studioView() {
-  if(loan)return '<section class="card"><h2>Loan phrasebook</h2><p>Choose or type a message in this session.</p></section>';
-  return head("Personal vocabulary","Teach your cues","Save real silent takes to build personal reference recordings.")+'<a class="btn primary" href="./#teach">Open cue training</a>';
-}
 function clinicView(){
-  return head("Shared device","Clinic setup","Prepare a temporary phrasebook and hand the device to one person.")+
+  return head("Shared device","Clinic setup","Prepare a set of temporary messages for one borrower.")+
     `<div class="two-col"><form id="loan-form" class="card form"><div class="section-head"><h2>Prepare a loan handset</h2>${tag("Local session","outline")}</div>
     <label class="field">Starting context<select class="clean" id="loan-pack">${selectOptions(groups,state.loanPack)}</select></label>
     <label class="check"><input type="checkbox" id="loan-large"${state.loanLarge?" checked":""}>Start with larger text</label>
@@ -624,10 +620,8 @@ async function copyCSV() {
 function render() {
   if(timerId){clearInterval(timerId);timerId=null;}
   drawNav();
-  const views={speak:speakView,review:reviewView,repair:repairView,partner:partnerView,compose:composeView,type:typeView,book:bookView,edit:editorView,studio:studioView,clinic:clinicView,lab:labView};
+  const views={speak:speakView,review:reviewView,repair:repairView,partner:partnerView,compose:composeView,type:typeView,book:bookView,edit:editorView,clinic:clinicView,lab:labView};
   el("main").innerHTML=views[safePage(state.page)]();
-  if(!loan && state.page==="lab") el("main").insertAdjacentHTML("afterbegin",'<p><a class="sm-action" href="./#test">Open the recognizer blind test</a></p>');
-  if(!loan && state.page==="book") el("main").insertAdjacentHTML("afterbegin",'<p><a class="sm-action" href="live.html">Live session</a> <a class="sm-action" href="sentence.html">Sentence rehearsal</a> <a class="sm-action" href="./#live">Word recognizer</a></p>');
   renderViewer();
   if(state.page==="lab" && state.trial?.elapsed===null){
     const tick=()=>{const out=el("timer-text");if(out&&state.trial)out.textContent=((performance.now()-state.trial.started)/1000).toFixed(1)+" s";};
@@ -725,7 +719,7 @@ function submitPhrase() {
   const err=el("edit-err");
   if(!cue||!message){err.textContent="Enter both a cue and a message.";return;}
   const duplicate=phrases().some(p=>p.id!==state.editorId&&p.cue.toLocaleLowerCase()===cue.toLocaleLowerCase());
-  if(duplicate){err.textContent="This cue is already in the phrasebook. Choose a different cue.";return;}
+  if(duplicate){err.textContent="This cue already has a loan message. Choose a different cue.";return;}
   const parsed=readTemplateEditor(message);
   if(parsed.error){err.textContent=parsed.error;el("template-editor").open=true;return;}
   const slots=parsed.slots;
@@ -755,7 +749,7 @@ function finishLoan() {
 }
 function openTools() {
   const items=loan?`<p class="helper">This is a temporary loan handset.</p>${button("end-loan","Finish loan session","secondary","case")}`:
-    menu.slice(3).map(m=>navButton(m,area(),"rail")).join("");
+    teamMenu.map(m=>navButton(m,area(),"rail")).join("");
   openDialog("More tools",`<div class="tools-menu">${items}</div>`);
 }
 function actions(name,data) {
@@ -856,7 +850,9 @@ const inbound=location.hash.match(/^#(matched|chosen|wearable|singlecue)=([A-Za-
 if(!loan && inbound && phraseById(inbound[2]) && !phraseById(inbound[2]).tapOnly){
   const sources={singlecue:"Selected after a single-cue suggestion",matched:"Camera match · personal cue",chosen:"Chosen from two camera candidates",wearable:"Chosen after wearable cue replay"};
   choose(phraseById(inbound[2]),sources[inbound[1]]);
-}else{state.page=safePage(location.hash.slice(1)); render();}
+}else if(!loan && !["#clinic","#lab"].includes(location.hash)){
+  location.replace(location.hash==="#type" ? "live.html#type" : "live.html");
+}else{state.page=safePage(location.hash.slice(1));render();}
 
 })();</script>
 </body>

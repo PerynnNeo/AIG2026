@@ -1,79 +1,9 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#142d2a"><title>Rentak · Word recognizer</title>
-<link rel="stylesheet" href="lab.css">
-<link rel="stylesheet" href="laptop-camera.css">
-<script src="account-context.js"></script><script src="account-scope.js"></script>
-<script>if(!location.hash){let loan=false;try{loan=sessionStorage.getItem(rentakStorageKey("silent-speech.wireframe.loan.v1"))==="true";}catch{}location.replace(loan?"communication.html#speak":"live.html");}</script>
-<script defer src="cue-vocabulary.js"></script><script defer src="engine.js"></script><script defer src="examples.js"></script><script defer src="camera.js"></script><script defer src="screens.js"></script><script defer src="lab.js"></script>
-<script type="module" src="handover.js"></script></head>
-<body>
-<a class="skip" href="#content">Skip to content</a>
-<header class="mast"><div class="mastinner">
-  <a class="brand" href="./" aria-label="Rentak home"><span class="logomark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Rentak</a>
-  <nav aria-label="Main"><a class="booklink" href="live.html">Live session</a><a class="booklink" href="sentence.html">Rehearsal</a><button data-view="recognize">Recognize</button><button data-view="teach">Teach cues</button><button data-view="test">Blind test</button><button data-view="method">How it works</button></nav>
-  <a class="booklink" href="communication.html#book">Phrasebook</a>
-</div></header>
-<main id="content" tabindex="-1">
-  <div class="head"><div><p id="context" class="kicker">Personal silent cues</p><h1 id="title">Word recognizer</h1><p id="intro"></p></div><div class="source-switch" aria-label="Input source"><button id="example-mode">Example data</button><button id="live-mode">My camera</button></div></div>
-  <noscript>This interactive recognizer needs JavaScript. Enable it to inspect signals or capture a word.</noscript>
-  <div id="note" class="note" role="status" hidden></div>
-  <section id="add-cue-panel" class="card" hidden aria-labelledby="add-cue-title"><h2 id="add-cue-title">Add a word to teach</h2>
-    <form id="add-cue-form"><label class="field">Word or short cue<input type="text" id="new-cue-word" maxlength="40" required placeholder="Hello" autocomplete="off"></label>
-    <label class="field">Exact message to review<input type="text" id="new-cue-text" maxlength="350" placeholder="Leave blank to use the cue itself"></label>
-    <button type="submit" class="btn">Save and teach this cue</button><span id="add-cue-note" role="status"></span></form></section>
-  <div id="workbench">
-    <div class="workgrid">
-      <section class="card sensor">
-        <div class="cardhead"><h2 id="input-title">Input signal</h2><span class="label" id="sensor-label"></span></div>
-        <div class="feed" id="feed"><div class="feed-top"><span id="input-src"></span><span id="flag">MIC OFF</span></div>
-          <div id="art" aria-label="Illustration of a mouth outline"></div>
-          <canvas id="camera-feed" width="640" height="480" aria-label="Live mirrored camera with mouth tracking overlay" hidden></canvas>
-          <div id="phase" aria-live="polite"></div>
-          <div class="feed-foot" id="feed-status"></div>
-        </div>
-        <div id="feature-readings" class="live-values" aria-label="Per-frame measurements"></div>
-        <div id="cue-camera-field" hidden><label class="field">Camera<select id="cue-camera"><option value="">System default camera</option></select></label>
-          <div data-laptop-camera hidden></div></div>
-        <div id="input-controls"></div>
-        <div class="capturebar" id="capture-progress" hidden><span></span></div>
-      </section>
-      <section class="card decision" id="decision" aria-label="Recognition result"></section>
-    </div>
-    <section class="card signal-card" id="traces"></section>
-  </div>
-  <section id="tests" hidden></section>
-  <section id="method" hidden><section aria-labelledby="research-origin">
-  <h2 id="research-origin">What a silent cue can tell us</h2>
-  <p>For continuous English words, open <a href="sentence.html">Sentence studio</a>. It aligns webcam mouth crops and uses a pretrained visual-only sentence reader. The word-cue screen here compares individual gestures against examples you enrol on this device.</p>
-  <p>Watch your lips as you silently say “bat”, “pat” and “mat”. All three start with the lips closed. A camera can measure when your lips part and how the opening changes, but that first closure supplies little evidence for choosing among those words. A close contest should offer both plausible cues and let you choose. <a href="https://cdn.carleton.edu/uploads/sites/249/2019/12/Feld__Sommers._2011._There_Goes_the_Neighborhood.pdf" target="_blank" rel="noopener noreferrer">Feld and Sommers’ lipreading study</a>.</p>
-  <h3>What McGill demonstrated</h3>
-  <p>McGill’s Silent Voice combined a camera, four muscle-sensing channels and conversation context on a live call. The team adapted the lip reader to one team member. Their reported 72.3% measured how often their muscle model selected the right sentence from ten look-alikes on a specific test set. Performance on other people remained an open question. <a href="https://thaimtl.github.io/cal-hacks-13/" target="_blank" rel="noopener noreferrer">Team’s technical account</a> · <a href="https://reporter.mcgill.ca/silent_voice_cal_hacks/" target="_blank" rel="noopener noreferrer">McGill’s report</a>.</p>
-</section>
-<section aria-labelledby="research-test">
-  <h2 id="research-test">A larger test for semifinals</h2>
-  <p>Teach words by mouthing them silently. Muting a recording after someone talks preserves the movements they made while voicing. Researchers testing tongue ultrasound and lip video found a performance drop when training on voiced speech and testing on silent speech. <a href="https://www.isca-archive.org/interspeech_2021/ribeiro21_interspeech.html" target="_blank" rel="noopener noreferrer">Ribeiro and colleagues</a>.</p>
-  <ol>
-    <li>Choose four personally useful cues. Enrol each speaker separately. Use separate practice attempts to choose settings, then freeze the templates and decision rules.</li>
-    <li>In a later session, give each speaker five shuffled prompts per cue, ten unfamiliar words and ten idle or unrelated movements. Only the participant sees each prompt. Reveal the intended answer after recording the decision. Keep entire takes and sessions together when splitting data.</li>
-    <li>For each speaker and session, report correct accepted cues out of 20 known attempts, accepted guesses out of 20 (coverage), and correct guesses out of all accepted known attempts. Count false accepts separately out of ten unfamiliar words and ten unrelated movements. Show which pairs were confused and how often the app requested a retry. Under balanced four-way forced guessing, chance is one in four.</li>
-  </ol>
-  <p>Time the same messages using silent cues and the person’s preferred input. Measure from starting the message until their partner understands it. Record retries and corrections alongside model decision time.</p>
-</section>
-<section aria-labelledby="research-next">
-  <h2 id="research-next">Wearable cue study</h2>
-  <dl>
-    <dt><strong>Vision team</strong></dt><dd>Compare template matching against a pretrained visual-only Auto-AVSR model on the same silent clips. Score isolated cues separately from word error rate on full sentences. <a href="https://github.com/mpc001/auto_avsr" target="_blank" rel="noopener noreferrer">Auto-AVSR models and mouth-cropping tutorial</a>.</dd>
-    <dt><a href="wearable.html"><strong>Open the wearable cue study</strong></a></dt><dd>Import four-channel EMG recordings to enrol and score personal cues, including unrelated movements and a new fitting session. Compare the results with the webcam trials. Synchronized camera and muscle-signal fusion is a later experiment. <a href="https://www.csl.uni-bremen.de/cms/images/documents/publications/Wand_ICASSP14_EMGArrayShift.pdf" target="_blank" rel="noopener noreferrer">Electrode reattachment research</a>.</dd>
-    <dt><strong>Product and evaluation team</strong></dt><dd>Invite people who mouth words to select vocabulary, choose how suggestions are confirmed and compare the app against their current method. Ask which errors disrupt a real conversation. For a cue such as “kopi”, display the recognised word separately from the longer order its owner saved.</dd>
-  </dl>
-</section>
-
-<section aria-labelledby="local-kit"><h2 id="local-kit">Run the app on your laptop</h2><p>Start the local server as described in the setup guide and choose <strong>Guided mouth crop</strong> for a fully offline rehearsal.</p><p><a class="btn" href="README.md">Local setup guide</a></p></section></section>
-</main>
-<footer><span>Rentak</span><span>Silent cue recognition · AIG semifinal prototype</span></footer>
-<dialog id="confirm-clear"><h2>Clear this device’s training?</h2><p>This removes all personal cue traces and blind-test results saved by the recognizer on this browser. Your phrasebook stays available.</p><div class="buttons"><button class="btn" id="keep-data">Keep my data</button><button class="btn danger" id="clear-data">Clear training and results</button></div></dialog>
-</body></html>
-
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open Live conversation</title>
+<script src="account-context.js"></script>
+<script type="module">
+import {setupDestination} from "./onboarding-destination.js";
+location.replace(setupDestination("/index.html" + location.hash, globalThis.rentakAccount?.mode));
+</script></head>
+<body><a href="live.html">Open Live conversation</a></body></html>

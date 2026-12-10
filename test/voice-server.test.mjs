@@ -192,6 +192,23 @@ test('verification blocks speech until the provider confirms verification', asyn
   assert.equal((await browser.speak('Hello')).status, 200);
 });
 
+test('a guest created first cannot claim the configured voice or laptop camera', async t => {
+  const f = await fixture(t, {defaultVoice:'owner_voice', laptopCameraUrl:'http://127.0.0.1:8070/' + 'a'.repeat(22) + '/stream.mjpg'});
+  const guest = f.browser();
+  const created = await guest.request('/api/account/guest',{method:'POST'});
+  assert.equal(created.status,201);
+  const {account} = await created.json();
+  assert.equal(account.configuredLaptopCamera,undefined);
+  const headers = {'X-Rentak-Account':account.id};
+  assert.equal((await guest.request('/api/account/typing',{method:'POST',headers})).status,200);
+  assert.equal((await (await guest.request('/api/voice/status',{headers})).json()).source,'none');
+  const owner = f.browser(), other = f.browser();
+  assert.equal((await owner.status()).source,'configured');
+  assert.equal((await (await owner.request('/api/account/session')).json()).account.configuredLaptopCamera,true);
+  assert.equal((await other.status()).source,'none');
+  assert.equal((await (await other.request('/api/account/session')).json()).account.configuredLaptopCamera,undefined);
+});
+
 test('configured voice survives delete, personal clone takes precedence and can be forgotten', async t => {
   const f = await fixture(t, { defaultVoice: 'existing_voice' });
   const browser = f.browser();

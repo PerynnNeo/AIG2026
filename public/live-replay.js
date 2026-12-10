@@ -61,7 +61,7 @@ async function openCamera(options, acquireCamera) {
     return acquireCamera(options);
   }
   const video = document.createElement("video");
-  if (typeof video.captureStream !== "function") throw Error("Local Live replay needs desktop Chrome or Edge. Rehearsal also accepts muted files.");
+  if (typeof video.captureStream !== "function") throw Error("To replay a local video in Live, open this page in desktop Chrome or Edge.");
   player = video;
   video.muted = true;
   video.loop = true; // Keep a short file live while the receiving preview opens.

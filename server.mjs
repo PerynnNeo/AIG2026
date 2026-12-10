@@ -88,8 +88,13 @@ export function createRentakServer({
         if (pathname.endsWith('/') || page.endsWith('.html')) {
           res.setHeader('Cache-Control','no-store');
           if (page !== '/onboarding.html' && !accounts.account(req)?.completed) {
-            const next = /^\/[a-z0-9-]+\.html$/.test(page) ? page : '/live.html';
+            const requestedPage = page === '/' ? '/index.html' : page;
+            const next = requestedPage !== '/sentence.html' && /^\/[a-z0-9-]+\.html$/.test(requestedPage) ? requestedPage : '/live.html';
             res.writeHead(302,{Location:'/onboarding.html?next='+encodeURIComponent(next)});
+            res.end(); return;
+          }
+          if (page === '/sentence.html' && ['GET','HEAD'].includes(req.method)) {
+            res.writeHead(302,{Location:'/live.html'});
             res.end(); return;
           }
         }

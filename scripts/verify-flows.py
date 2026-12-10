@@ -141,17 +141,10 @@ def main():
         assert observation["source"] == "typing" and observation["warmup"] == "warm"
         assert timing["listenerSummary"][0]["medianMs"] == observation["elapsedMs"]
 
-        page.goto(origin + "/sentence.html")
-        page.locator("#review").fill("Thursday after four.")
-        page.locator("summary").filter(has_text="ElevenLabs voice").click()
-        page.locator("#cloud-speak").click()
-        expect(page.locator("#save-audio")).to_be_visible()
-        assert spoken[-1] == "Thursday after four."
-        with page.expect_download() as saved_audio:
-            page.locator("#save-audio").click()
-        assert saved_audio.value.path().read_bytes()[:4] == b"RIFF"
-        page.locator("#review").fill("Thursday after five.")
-        expect(page.locator("#save-audio")).not_to_be_visible()
+        for legacy in ["/sentence.html", "/index.html#teach", "/#quick", "/communication.html#book"]:
+            page.goto(origin + legacy)
+            page.wait_for_url("**/live.html*")
+            expect(page.get_by_role("heading",name="Live conversation")).to_be_visible()
 
         page.goto(origin + "/communication.html#matched=kopi")
         expect(page.get_by_role("heading",name="Review message")).to_be_visible()
@@ -160,16 +153,6 @@ def main():
         page.get_by_role("button",name="Review choices").click()
         page.get_by_role("button",name="Show silently").click()
         expect(page.locator(".partner-card .quote")).to_contain_text("teh-o kosong")
-        page.goto(origin + "/index.html#teach")
-        expect(page.get_by_role("heading",name="Teach your cues")).to_be_visible()
-        page.goto(origin + "/index.html#recognize")
-        page.locator("#example-mode").click()
-        page.locator("#sample-choice").select_option("kopi")
-        expect(page.locator("#decision .pill")).to_have_text("Matched")
-        page.locator("#sample-choice").select_option("still")
-        expect(page.locator("#decision .pill")).to_have_text("Retake")
-        expect(page.locator("#decision [data-share]")).to_have_count(0)
-
         page.goto(origin + "/communication.html#lab")
         page.locator("#lab-method").select_option("typing")
         page.get_by_role("button",name="Start observed trial").click()
@@ -205,7 +188,7 @@ def main():
         assert context.request.get(origin + "/api/account/session").json()["account"] is None
         assert not current["ready"]
         assert not errors, errors
-        print("PASS: Live, private typed replies, Audience audio, cloud consent, WAV, cue review, timing and CSV exports, loan and cross-tab handover.")
+        print("PASS: Live, private typed replies, Audience audio, cloud consent, retired-page redirects, saved-message review, timing and CSV exports, loan and cross-tab handover.")
         browser.close()
 
 

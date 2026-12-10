@@ -148,7 +148,7 @@ def main():
         browser = playwright.chromium.launch()
         page = browser.new_page()
         sign_in_test_account(page.context, args.origin)
-        page.goto(args.origin + "/sentence.html")
+        page.goto(args.origin + "/live.html")
         page.evaluate("async()=>{const m=await import('./sentence-camera.js');window.auditTracker=await m.prepareTracker();}")
         for key in IDS:
             result = page.evaluate(CAPTURE, {"images":list(video_frames(args.folder / (key + ".mp4"))),

@@ -114,7 +114,9 @@ try {
   }));
   await page.goto(origin + '/onboarding.html');
   const password = randomBytes(16).toString('hex');
+  await page.locator('#switch-register').click();
   await accountForm(page, 'Laptop webcam check', password);
+  await page.locator('#dismiss-roadmap').click();
   const intro = page.locator('#intro');
   await intro.getByText('Connect laptop webcam', {exact: true}).click();
   await intro.getByLabel('Laptop webcam link').fill(laptop.url);
@@ -122,7 +124,7 @@ try {
 
   await page.locator('#consent').check();
   await page.locator('#begin-readings').click();
-  await page.locator('#camera-state').filter({hasText: /^On$/}).waitFor();
+  await page.locator('#camera-state').filter({hasText: /^On$/}).waitFor({state: 'attached'});
   const expected = {width: 160, height: 120, colors: ['blue', 'red']};
   assert.deepEqual(await page.locator('#camera').evaluate(readMovingFrames), expected);
   await page.locator('#pause').click();
@@ -167,6 +169,7 @@ try {
   await page.locator('#sign-out').click();
   await page.locator('#switch-register').click();
   await accountForm(page, 'Another camera user', password);
+  await page.locator('#dismiss-roadmap').click();
   await intro.getByText('Connect laptop webcam', {exact: true}).click();
   assert.equal(await intro.getByRole('button', {name: 'Forget link', includeHidden: true}).isVisible(), false);
   await page.locator('#sign-out').click();

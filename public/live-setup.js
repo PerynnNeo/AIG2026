@@ -31,18 +31,24 @@ export function bindVoiceSetup(output,{onMute=()=>{}}={}) {
   };
   let liveFile=null, loadingReference=null, selection=0, previewing=false, activating=false, picking=false;
   const choiceKey=rentakStorageKey("silent-speech.live.voice-choice.v1");
-  let choice=null;
+  let choice=null, expectedCloudSource=null;
   try {
     const saved=localStorage.getItem(choiceKey);
-    if(["local","device","cloud","captions"].includes(saved))choice=saved;
+    if (saved === "cloud-clone" || saved === "cloud-configured") {
+      choice = "cloud";
+      expectedCloudSource = saved.slice("cloud-".length);
+    } else if(["local","device","cloud","captions"].includes(saved))choice=saved;
   } catch { /* The choice still applies in this tab. */ }
   let sessionActive=false, ownsVoice=false, starting=false, waitingForDevice=false, startVersion=0;
-  let statusCheck, confirmedClone = false;
+  let statusCheck, confirmedClone = false, loadingDefault = !choice;
   function checkCloud() {
     if (statusCheck) return statusCheck;
     statusCheck = requestVoiceProfile('status', {signal:AbortSignal.timeout(5000)}).then(profile => {
-      confirmedClone = profile.source === 'clone' && profile.confirmed === true && Boolean(profile.revision) && profile.ready;
-      output.setCloudReady(confirmedClone || (profile.source === 'configured' && profile.ready), false,
+      const expected = !expectedCloudSource || expectedCloudSource === profile.source;
+      confirmedClone = expected && profile.source === 'clone' && profile.confirmed === true && Boolean(profile.revision) && profile.ready;
+      const ready = confirmedClone || (expected && profile.source === 'configured' && profile.ready);
+      if (choice === 'cloud' && ready && !expectedCloudSource) rememberChoice('cloud',profile.source);
+      output.setCloudReady(ready, false,
         confirmedClone ? profile.revision : undefined);
     }).catch(() => {
       confirmedClone = false;
@@ -50,9 +56,10 @@ export function bindVoiceSetup(output,{onMute=()=>{}}={}) {
     }).finally(() => { statusCheck = undefined; });
     return statusCheck;
   }
-  function rememberChoice(provider){
+  function rememberChoice(provider, source=null){
     choice=provider;
-    try{localStorage.setItem(choiceKey,provider);}catch{ /* Storage can be disabled. */ }
+    expectedCloudSource=source;
+    try{localStorage.setItem(choiceKey,source ? 'cloud-'+source : provider);}catch{ /* Storage can be disabled. */ }
   }
   function liveVoiceStatus(message=""){
     const field=el("live-voice-status");
@@ -74,9 +81,10 @@ export function bindVoiceSetup(output,{onMute=()=>{}}={}) {
     if (s.audienceOpen) route(s.audienceArmed ? "Audience tab connected and ready for audio." : "In the Audience tab, select Enable audio.");
 
     el("voice-toggle").setAttribute("aria-pressed",String(s.enabled));
+    el("voice-toggle").disabled=loadingDefault&&!choice&&!starting;
     el("voice-mode").textContent=s.enabled?"Stop voice":starting?"Mute voice startup":"Enable voice";
     el("enable").textContent=s.enabled||starting?"Turn off automatic voice":"Enable automatic voice";
-    el("enable").disabled=!starting&&(!s.providerReady||picking||(activating&&!s.enabled));
+    el("enable").disabled=!starting&&((loadingDefault&&!choice)||!s.providerReady||picking||(activating&&!s.enabled));
     el("test-voice").disabled=shown==="captions"||!s.providerReady||picking||previewing||activating;
     el("remember").disabled=!s.hasReference||picking;
     el("forget").hidden=!s.hasReference;
@@ -291,8 +299,10 @@ export function bindVoiceSetup(output,{onMute=()=>{}}={}) {
   output.selectProvider(choice && choice!=="captions" ? choice : "device");
   const preference = globalThis.rentakAccount?.id && (!choice || choice==="cloud") ? checkCloud() : null;
   void Promise.all([restoreRecording, preference]).then(() => {
+    loadingDefault=false;
     if(!choice && !sessionActive && !activating && !output.getState().enabled)
       output.selectProvider(confirmedClone ? "cloud" : output.getState().hasReference ? "local" : "device");
+    render();
   });
   refreshDevices();
   render();

@@ -4,7 +4,7 @@ from playwright.sync_api import expect, sync_playwright
 from qa_server import browser_check_target
 
 
-def verify_capture_screens(browser, origin, cookies):
+def verify_cancelled_camera(browser, origin, cookies):
     context = browser.new_context()
     context.add_cookies(cookies)
     context.grant_permissions(["camera"], origin=origin)
@@ -18,35 +18,28 @@ def verify_capture_screens(browser, origin, cookies):
           return streams[id] = await getStream(options);
         };
     """)
-    screens = [
-        ("/sentence.html", "#rehearsal-camera", "#camera-on", "#off", "#record"),
-        ("/index.html#teach", "#cue-camera", "#power", "#power", "#camera-feed")
-    ]
-    for route, selector, start, stop, ready in screens:
-        page = context.new_page()
-        errors = []
-        page.on("pageerror", lambda error: errors.append(str(error)))
-        page.goto(origin + route)
-        if route.endswith("#teach"):
-            page.locator("#tracking-mode").select_option("patch")
-        picker = page.locator(selector)
-        expect(picker.locator("option").nth(1)).to_be_attached()
-        picker.select_option(index=1)
-        page.locator(start).click()
-        page.wait_for_function("typeof unblock === 'function'")
-        expect(page.locator(stop)).to_contain_text("Cancel")
-        page.locator(stop).click()
-        page.locator(start).click()
-        expect(page.locator(ready)).to_be_visible(timeout=15000)
-        page.evaluate("unblock()")
-        page.wait_for_function("""streams[1]?.getVideoTracks()[0].readyState === 'ended' &&
-            streams[2]?.getVideoTracks()[0].readyState === 'live'""")
-        assert page.evaluate("""requests.every(c => c.audio === false &&
-            c.video.deviceId.exact === requests[0].video.deviceId.exact)""")
-        page.locator(stop).click()
-        page.wait_for_function("streams[2].getVideoTracks()[0].readyState === 'ended'")
-        assert not errors, errors
-        page.close()
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(origin + "/live.html")
+    picker = page.locator("#camera-input")
+    expect(picker.locator("option").nth(1)).to_be_attached()
+    picker.select_option(index=1)
+    probe = page.locator("#camera-test")
+    probe.click()
+    page.wait_for_function("typeof unblock === 'function'")
+    expect(probe).to_have_text("Cancel camera test")
+    probe.click()
+    expect(probe).to_have_text("Test camera")
+    probe.click()
+    page.wait_for_function("streams[2]?.getVideoTracks()[0].readyState === 'live'")
+    page.evaluate("unblock()")
+    page.wait_for_function("streams[1]?.getVideoTracks()[0].readyState === 'ended'")
+    assert page.evaluate("""requests.every(c => c.audio === false &&
+        c.video.deviceId.exact === requests[0].video.deviceId.exact)""")
+    expect(page.locator("#camera-result")).to_contain_text("delivered video",timeout=15000)
+    assert page.evaluate("streams[2].getVideoTracks()[0].readyState === 'ended'")
+    assert not errors, errors
     context.close()
 
 
@@ -94,10 +87,10 @@ def main():
         expect(page.locator("#start")).to_be_visible()
         expect(page.locator("#camera-input")).to_be_enabled()
         assert not model_requests, model_requests
-        verify_capture_screens(browser, origin, page.context.cookies())
+        verify_cancelled_camera(browser, origin, page.context.cookies())
         browser.close()
         print("PASS: selected camera recovered from startup timeout, delivered video and released all tracks. A persistent failure surfaced before model download.")
-        print("PASS: Rehearsal and Word cues cancelled pending captures, restarted on the selected camera and released late and active tracks.")
+        print("PASS: Live cancelled a pending capture, reopened the selected camera, and released both late and active tracks.")
 
 
 if __name__ == "__main__":
