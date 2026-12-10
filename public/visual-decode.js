@@ -1,5 +1,5 @@
-import {decodeCTC} from "./sentence-signal.js";
-import {decodeAlternatives} from "./live-ctc.js";
+import {decodeCTC, FPS} from "./sentence-signal.js";
+import {alignedTokenWords, decodeAlternatives} from "./live-ctc.js";
 import {loadConversationCorpus} from "./conversation-corpus.js";
 
 // A conservative initial policy for changing someone else's sentence. Numbers,
@@ -70,13 +70,17 @@ export function selectVisualReading(raw, hypotheses, corpus) {
 // Rerank only complete word sequences supported by the visual beam. Each
 // context gives a small bonus to observed continuations; an unknown context
 // contributes nothing. Cap the whole contextual advantage at two log units.
+const contentWords = text => normal(text).match(/[a-z0-9']+/g) || [];
+const protectedWords = words => words.filter(w => /^\d|n't$/.test(w) ||
+  /^(no|not|never|cannot|none|zero|one|two|three|four|five|six|seven|eight|nine|ten)$/.test(w)).join(" ");
+
 export function continuousVisualCandidate(raw, hypotheses, corpus) {
   if (!raw.text || !hypotheses[0]?.text) return null;
   const valid=hypotheses.filter(h=>h.text && !h.text.includes("�") && Number.isFinite(h.visualLogScore));
   if (!valid.length) return null;
   const leader=valid[0];
   function evidence(candidate) {
-    const words=normal(candidate.text).match(/[a-z0-9']+/g)||[];
+    const words=contentWords(candidate.text);
     // A length cost offsets repeated opportunities to accumulate context
     // bonuses simply by inserting another word.
     let context=-0.5*words.length;
@@ -85,9 +89,7 @@ export function continuousVisualCandidate(raw, hypotheses, corpus) {
       const count=row?.counts.get(words[i]);
       if (count) context+=Math.min(2,Math.max(0,Math.log(50*count/row.total)));
     }
-    const protectedWords=words.filter(w=>/^\d|n't$/.test(w) ||
-      /^(no|not|never|cannot|none|zero|one|two|three|four|five|six|seven|eight|nine|ten)$/.test(w)).join(" ");
-    return {context,protectedWords};
+    return {context,protectedWords:protectedWords(words)};
   }
   let winner=leader;
   if (corpus) {
@@ -104,12 +106,31 @@ export function continuousVisualCandidate(raw, hypotheses, corpus) {
   return {text:winner.text,words:winner.text===raw.text?raw.words:winner.words};
 }
 
-export async function decodeVisualWindow(values,dims,tokens,{alternatives=false,rerank=false,corpus}={}) {
+async function scoreFinalReading(raw, hypotheses, values, tokens, proposeReading) {
+  const leader = hypotheses[0];
+  if (!raw.text || !leader?.text) return null;
+  const proposal = await proposeReading(hypotheses.map(({tokenIds,visualLogScore}) => ({tokenIds,visualLogScore})));
+  if (!proposal) return null;
+  const {tokenIds,frames} = proposal;
+  const steps = values.length / tokens.length;
+  if (!Array.isArray(tokenIds) || !tokenIds.length || tokenIds.length > steps || !Array.isArray(frames) ||
+      frames.length !== tokenIds.length || !tokenIds.every(id => Number.isInteger(id) && id > 0 && id < tokens.length-1) ||
+      !frames.every((v,i) => Number.isInteger(v) && v >= 0 && v < steps && (!i || v > frames[i-1]))) return null;
+  const words = alignedTokenWords(tokenIds,frames,tokens,FPS,values);
+  const text = words.map(w => w.text).join(" ");
+  if (!text || text.includes("�") || protectedWords(contentWords(text)) !== protectedWords(contentWords(leader.text))) return null;
+  const existing = hypotheses.find(h => h.text === text);
+  return {text,words:text === raw.text ? raw.words : existing?.words ?? words};
+}
+
+export async function decodeVisualWindow(values,dims,tokens,{alternatives=false,rerank=false,corpus,proposeReading}={}) {
   const raw=decodeCTC(values,dims,tokens);
   if (!alternatives && !rerank) return raw;
-  const hypotheses=decodeAlternatives(values,tokens,{exact:rerank});
+  const hypotheses=decodeAlternatives(values,tokens,{width:proposeReading ? 16 : 8,exact:rerank,includeTokens:!!proposeReading});
   if (!rerank) return {...raw,hypotheses};
   const local=corpus===undefined ? await loadConversationCorpus().catch(()=>null) : corpus;
   const reading=selectVisualReading(raw,hypotheses,local);
-  return {...reading,continuousCandidate:continuousVisualCandidate(raw,hypotheses,local)};
+  const trained = proposeReading && await scoreFinalReading(raw,hypotheses,values,tokens,proposeReading);
+  if (proposeReading) for (const h of hypotheses) delete h.tokenIds;
+  return {...reading,continuousCandidate:trained || continuousVisualCandidate(raw,hypotheses,local)};
 }

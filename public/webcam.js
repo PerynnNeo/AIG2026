@@ -209,4 +209,29 @@ function browserAccess(){
   return createWebcamAccess({devices:globalThis.navigator?.mediaDevices,permissions:globalThis.navigator?.permissions});
 }
 export const listCameras=()=>browserAccess().listCameras();
-export const openWebcam=options=>browserAccess().openWebcam(options);
+export const PC_DEFAULT_CAMERA = "rentak:pc-default";
+export function laptopCameraKey() {
+  const owner = globalThis.rentakAccount?.id;
+  return owner ? "rentak.user." + owner + ".rentak.laptop-camera.v1" : null;
+}
+// A URL overrides the owner's server setting. null selects the server setting
+// without exposing its URL to the browser. undefined selects a PC camera.
+export function laptopCameraSource() {
+  const key = laptopCameraKey();
+  if (!key) return undefined;
+  let preference;
+  try { preference = localStorage.getItem(key); } catch { /* Server defaults work without storage. */ }
+  if (preference === PC_DEFAULT_CAMERA) return undefined;
+  return preference || (globalThis.rentakAccount.configuredLaptopCamera ? null : undefined);
+}
+export async function openWebcam(options = {}) {
+  if (!options.deviceId) {
+    const url = laptopCameraSource();
+    if (url !== undefined) {
+      const {openLaptopCamera} = await import("./laptop-camera-stream.js");
+      return openLaptopCamera(url, options);
+    }
+  }
+  if (options.deviceId === PC_DEFAULT_CAMERA) options = {...options, deviceId:""};
+  return browserAccess().openWebcam(options);
+}

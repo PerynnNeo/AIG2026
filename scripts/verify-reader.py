@@ -53,7 +53,7 @@ def main():
         page.locator("#replay-file").set_input_files({
             "name": "no-face.webm", "mimeType": "video/webm", "buffer": base64.b64decode(encoded)
         })
-        page.locator("#predictive-enabled").select_option("predictive")
+        page.locator("#speech-mode-predictive").check()
         page.locator("#start").click()
         expect(page.locator("#replay-status")).to_contain_text("Clip finished", timeout=120000)
         expect(page.locator("#start")).to_be_visible(timeout=30000)

@@ -48,8 +48,12 @@ def image(code, phase, rest_noise=False):
         for x in range(88):
             central = 17 <= x < 72 and 23 <= y < 65
             moving = code and central
-            checker = ((x // 4) + (y // 4) + (phase if moving else 0)) % 2
+            checker = ((x // 4) + (y // 4)) % 2
             shade = 66 + 108 * checker
+            # Distinct moving textures keep a skipped frame from looking
+            # identical to the preceding frame at the real camera scheduler.
+            if moving:
+                shade = 42 + (33 * (x // 4) + 21 * (y // 4) + 57 * phase) % 172
             if rest_noise and central:
                 shade += 14 if checker else -14
             frame[y * 88 + x] = 24 * code if y >= 76 and x < 16 else shade
@@ -73,7 +77,7 @@ class FixtureSite(SimpleHTTPRequestHandler):
 
 
 def start_replay(page, origin, script, pause_setting=None):
-    images = {(word, phase): image(WORDS.index(word), phase) for word in WORDS for phase in (0, 1)}
+    images = {(word, phase): image(WORDS.index(word), phase) for word in WORDS for phase in range(8)}
     # Switch between two resting textures every 400 ms. Each transition
     # creates one frame of central motion energy, with no sustained movement.
     rest = [images["", 0], image(0, 0, rest_noise=True)]
@@ -86,7 +90,7 @@ def start_replay(page, origin, script, pause_setting=None):
             elif word == "noisy rest":
                 frames.append(rest[(index // 10) % 2])
             else:
-                frames.append(images[word, index % 2])
+                frames.append(images[word, index % 8])
     page.goto(origin + "/live.html")
     if pause_setting:
         page.select_option("#phrase-pause", pause_setting)
@@ -97,12 +101,14 @@ def start_replay(page, origin, script, pause_setting=None):
     return len(frames)
 
 
-def exercise(page, origin, gap_frames=23, pause_setting=None):
+def exercise(page, origin, gap_frames=13, pause_setting=None, expected_default=None):
     # Pre-roll, introduction with a conversational pause, a turn-ending silence,
     # and a separate continuous sentence that spans the rolling model window.
     script = [("", 12), ("HELLO", 12), ("MY", 12), ("", gap_frames), ("NAME", 12), ("IS", 12),
               ("noisy rest", 115), ("NICE", 24), ("TO", 28), ("MEET", 28), ("YOU", 28), ("TODAY", 24)]
     count = start_replay(page, origin, script, pause_setting)
+    if expected_default is not None:
+        expect(page.locator("#phrase-pause")).to_have_value(expected_default)
     # The source continues sending static frames during setup. Schedule Finish
     # shortly after the last motion, while auto-end is still waiting for silence.
     page.evaluate("""n=>{
@@ -112,17 +118,18 @@ def exercise(page, origin, gap_frames=23, pause_setting=None):
     rows = page.locator("#history .line")
     first = "HELLO MY NAME IS"
     second = "NICE TO MEET YOU TODAY"
-    # Inspect during the gap, after the old early endpoint would have fired.
+    # Inspect during the conversational gap before the mouth starts moving again.
     page.wait_for_function("ms=>performance.now()-bench.clock>=ms", arg=(36+gap_frames-4)*40)
     if rows.count():
         outcomes = page.evaluate('bench.events.filter(e=>e.kind!=="draft")')
         raise AssertionError(f"Quiet inside the introduction created a transcript entry: {outcomes}")
-    assert any(e["kind"] == "draft" and e["text"] == "HELLO MY"
-               for e in page.evaluate("bench.events")), "Live did not preview the opening words"
+    draft_events = page.evaluate("bench.events.filter(e=>e.kind==='draft')")
+    assert any(e["text"] == "HELLO MY" for e in draft_events), f"Opening previews: {draft_events}"
     expect(rows).to_have_text([first], timeout=5600)
     natural_end = next(e for e in page.evaluate("bench.events") if e["kind"] == "final")
-    rest_start_ms = sum(length for _, length in script[:6]) * 40
-    rest_to_final = (natural_end["ms"] - rest_start_ms) / 1000
+    # Live timestamps each captured frame. The browser can skip generated
+    # frames, so compare to the last movement Live observed, not the source clock.
+    rest_to_final = natural_end["resultAgeMs"] / 1000
     pause = float(page.locator("#phrase-pause").input_value())
     assert pause - .16 <= rest_to_final <= pause + .45, f"End after {rest_to_final:.2f}s of rest (setting {pause}s)"
     assert page.locator("#stop").is_visible(), "Ending a sentence stopped the camera session"
@@ -145,7 +152,7 @@ def exercise(page, origin, gap_frames=23, pause_setting=None):
 def exercise_tracking(page, origin):
     # A brief blackout overlaps the automatic end deadline, then the mouth
     # immediately resumes. A later, sustained blackout is a capture issue.
-    script = [("", 12), ("NICE", 20), ("", 26), (None, 6), ("TO", 14), ("MEET", 16),
+    script = [("", 12), ("NICE", 20), ("", 16), (None, 6), ("TO", 14), ("MEET", 16),
               ("", 58), ("YOU", 25), (None, 24), ("", 30)]
     start_replay(page, origin, script)
     rows = page.locator("#history .line")
@@ -163,7 +170,7 @@ def exercise_pause_setting(page, origin, pause):
     start_replay(page, origin, [("", 12), ("HELLO", 24), ("", 65)], str(pause))
     expect(page.locator("#history .line")).to_have_text(["HELLO"], timeout=5000)
     final = next(e for e in page.evaluate("bench.events") if e["kind"] == "final")
-    rest_to_final = (final["ms"] - (12 + 24) * 40) / 1000
+    rest_to_final = final["resultAgeMs"] / 1000
     assert pause - .16 <= rest_to_final <= pause + .45, f"Setting {pause}s finished at {rest_to_final:.2f}s"
     page.click("#stop")
     expect(page.locator("#start")).to_be_visible()
@@ -186,11 +193,12 @@ def main():
                     browser = p.chromium.launch(args=["--mute-audio"])
                     try:
                         origin = f"http://127.0.0.1:{server.server_port}"
-                        exercise(browser.new_page(), origin)
-                        exercise(browser.new_page(), origin, gap_frames=50, pause_setting="3")
-                        exercise_tracking(browser.new_page(), origin)
-                        for pause in [.75, 1.5]:
-                            exercise_pause_setting(browser.new_page(), origin, pause)
+                        page = browser.new_page()
+                        exercise(page, origin, expected_default=None if args.overlay else "0.75")
+                        exercise(page, origin, gap_frames=50, pause_setting="3")
+                        exercise_tracking(page, origin)
+                        for pause in [1.2, 1.5]:
+                            exercise_pause_setting(page, origin, pause)
                     finally:
                         browser.close()
             finally:

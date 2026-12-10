@@ -96,9 +96,9 @@ async function inferBrowser(reader,pixels,count){
       dispose:()=>Object.values(result).forEach(tensor=>tensor.dispose())};
   } finally {input.dispose();}
 }
-async function infer(reader,pixels,count,sequence,status){
+async function infer(reader,pixels,count,sequence,status,attention=false){
   if(reader.infer){
-    try{return {...await reader.infer(pixels,count,sequence),runtimeInfo:reader.runtimeInfo};}
+    try{return {...await reader.infer(pixels,count,sequence,attention),runtimeInfo:reader.runtimeInfo};}
     catch(error) {
       if(error.busy)throw error;
       status("Native inference was interrupted. Opening the browser reader on this computer…");
@@ -130,14 +130,14 @@ export async function handleReaderMessage(data,post,load=loadReader){
     const started=performance.now();
     let output;
     try{
-      output=await infer(reader,pixels,count,data.sequence,status);
+      output=await infer(reader,pixels,count,data.sequence,status,data.attention===true && data.rerank===true);
       const inferredAt=performance.now();
-      const value=await decodeVisualWindow(output.data,output.dims,tokens,{
+      const value=output.reading ?? await decodeVisualWindow(output.data,output.dims,tokens,{
         alternatives:data.alternatives===true,rerank:data.rerank===true
       });
       const decodedAt=performance.now();
       post({id,type:"result",value:{...value,elapsed:decodedAt-started,
-        ...output.timing,runtimeInfo:output.runtimeInfo,decodeMs:decodedAt-inferredAt}});
+        ...output.timing,runtimeInfo:output.runtimeInfo,decodeMs:output.timing?.finalDecodeMs ?? decodedAt-inferredAt}});
     }finally{
       output?.dispose?.();
     }

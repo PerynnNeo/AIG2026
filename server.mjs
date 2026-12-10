@@ -8,16 +8,20 @@ import { localProfiles } from './server/profiles.mjs';
 import { createVoiceService } from './server/elevenlabs.mjs';
 import { createNativeReader } from './server/native-reader.mjs';
 import { createAccounts } from './server/accounts.mjs';
+import { streamLaptopCamera } from './server/laptop-camera.mjs';
+import { parseLaptopCameraLink } from './public/laptop-camera-link.js';
 
 const project = path.dirname(fileURLToPath(import.meta.url));
 
 export function createRentakServer({
   publicDir = path.join(project, 'public'), stateDir = path.join(project, '.rentak'),
   apiKey = '', defaultVoice = '', fetchImpl = globalThis.fetch, initialVoiceConfig,
+  laptopCameraUrl = '',
   nativeReader = createNativeReader({project, directory:path.join(stateDir,'native'), disabled:process.env.RENTAK_NATIVE === '0'})
 } = {}) {
   const profileStore = localProfiles(stateDir);
-  const accounts = createAccounts(stateDir);
+  const configuredCamera = parseLaptopCameraLink(laptopCameraUrl);
+  const accounts = createAccounts(stateDir, {laptopCameraConfigured:Boolean(configuredCamera)});
   let voice = createVoiceService({ apiKey, defaultVoice, profileStore, fetchImpl });
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -44,6 +48,16 @@ export function createRentakServer({
           throw new ApiError(403, 'origin', 'Local requests must come from this Rentak page.');
         }
         if (pathname.startsWith('/api/account/')) { await accounts.handle(req,res,pathname); return; }
+        if (pathname === '/api/camera/laptop') {
+          const checkAccount = useConfigured => {
+            const owner = accounts.requireAccount(req, {expected:true});
+            if (useConfigured && !accounts.hasLaptopCamera(owner.id))
+              throw new ApiError(404, 'camera_not_configured', 'There is no configured laptop camera for this account.');
+          };
+          checkAccount();
+          await streamLaptopCamera(req, res, checkAccount, configuredCamera);
+          return;
+        }
         if (pathname.startsWith('/api/reader/')) {
           const owner = accounts.requireAccount(req);
           await nativeReader.handle(req,res,pathname,owner.id); return;
@@ -98,6 +112,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const port = Number(process.env.PORT || 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be between 1 and 65535.');
   const app = createRentakServer({
+    laptopCameraUrl:process.env.RENTAK_LAPTOP_CAMERA_URL,
     apiKey: process.env.ELEVENLABS_API_KEY?.trim(), defaultVoice: process.env.ELEVENLABS_VOICE_ID?.trim(),
     initialVoiceConfig() {
       let file = {};

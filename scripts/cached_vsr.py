@@ -15,6 +15,7 @@ import numpy as np
 
 MODEL_SHA256 = "da02d72ee472eb3d7d50f7dd309bfe81973acb4cac8bb770dd86aa97872f195b"
 CUT = "/encoder/frontend/Reshape_1_output_0"
+ENCODER = "/encoder/after_norm/LayerNormalization_output_0"
 RADIUS = 2
 FEATURES = 512
 MAX_FRAMES = 300
@@ -67,7 +68,7 @@ def extract_part(model, inputs, outputs):
     return helper.make_model(graph, ir_version=model.ir_version, opset_imports=list(model.opset_import))
 
 
-def split_sessions(model_path, session_options):
+def split_sessions(model_path, session_options, with_encoder=False):
     import onnx
     import onnxruntime as ort
 
@@ -82,23 +83,27 @@ def split_sessions(model_path, session_options):
         return ort.InferenceSession(part.SerializeToString(), sess_options=session_options,
                                     providers=["CPUExecutionProvider"])
     front = make_session(list(model.graph.input), [features])
-    suffix = make_session([features], list(model.graph.output))
+    outputs = list(model.graph.output)
+    if with_encoder:
+        outputs.append(onnx.helper.make_tensor_value_info(ENCODER, onnx.TensorProto.FLOAT, [1, "T", 768]))
+    suffix = make_session([features], outputs)
     return front, suffix
 
 
 class IncrementalVSR:
     """Serial reader. Cache only the immediately previous window of one session."""
 
-    def __init__(self, model_path, session_options=None):
-        self.front, self.suffix = split_sessions(model_path, session_options)
+    def __init__(self, model_path, session_options=None, with_encoder=False):
+        self.front, self.suffix = split_sessions(model_path, session_options, with_encoder)
         self.clear()
 
     def clear(self):
         self._session_key = None
         self._previous = {}
         self.last_stats = {}
+        self.encoder_output = None
 
-    def run(self, crops, session_key=None):
+    def run(self, crops, session_key=None, keep_encoder=False):
         if crops.dtype != np.uint8 or crops.ndim != 3 or crops.shape[1:] != (88, 88):
             raise ValueError("Expected contiguous grayscale uint8 crops shaped [T,88,88].")
         if not 1 <= len(crops) <= MAX_FRAMES:
@@ -128,7 +133,11 @@ class IncrementalVSR:
             evaluated += right - left
             retained -= end - start
         after_front = perf_counter()
-        scores = self.suffix.run(["log_probs"], {CUT: features[None, ...]})[0]
+        outputs = self.suffix.run(["log_probs", ENCODER] if keep_encoder else ["log_probs"],
+                                  {CUT: features[None, ...]})
+        scores = outputs[0]
+        if keep_encoder:
+            self.encoder_output = outputs[1]
         if cacheable:
             self._session_key = session_key
             self._previous = dict(zip(keys, features))

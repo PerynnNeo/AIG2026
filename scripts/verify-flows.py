@@ -66,7 +66,7 @@ def main():
         page.locator("#forget").click()
         expect(page.locator("#voice-note")).to_contain_text("removed from this session and this device")
         page.reload()
-        page.locator("#predictive-enabled").select_option("predictive")
+        page.locator("#speech-mode-predictive").check()
         page.locator("#setup").click()
         expect(page.locator("#remember")).not_to_be_checked()
         expect(page.locator("#ref-info")).to_have_text("No recording selected.")

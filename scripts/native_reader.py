@@ -43,8 +43,17 @@ class Reader:
         verify(directory / "tokens.json", TOKEN_SHA256)
         opts = options(threads)
         self.cached = provider == "cached-cpu"
+        self.attention = None
+        self.final_grid = None
+        if self.cached and (directory / "attention.onnx").is_file():
+            try:
+                from attention_decoder import AttentionDecoder
+                self.attention = AttentionDecoder(directory, threads=threads)
+            except Exception:
+                # Incompatible or incomplete optional weights must not disable native CTC.
+                print("The optional visual attention decoder could not be loaded.", file=sys.stderr)
         if self.cached:
-            self.model = IncrementalVSR(path, opts)  # Validates model before partitioning.
+            self.model = IncrementalVSR(path, opts, with_encoder=self.attention is not None)
         else:
             verify(path, MODEL_SHA256)
             providers = ["CPUExecutionProvider"]
@@ -57,12 +66,14 @@ class Reader:
             if self.model.get_providers()[0] != ("DmlExecutionProvider" if provider == "directml" else "CPUExecutionProvider"):
                 raise ValueError("Requested provider could not initialize")
         self.info = {"backend": "native", "provider": "DirectML + CPU" if provider == "directml" else "ONNX Runtime CPU",
-                     "threads": threads, "featureCache": self.cached, "version": ort.__version__}
+                     "threads": threads, "featureCache": self.cached, "version": ort.__version__,
+                     "attention": self.attention is not None}
 
-    def run(self, crops, sequence=None):
+    def run(self, crops, sequence=None, attention=False):
         start = perf_counter()
+        self.final_grid = None
         if self.cached:
-            scores = self.model.run(crops, sequence)
+            scores = self.model.run(crops, sequence, keep_encoder=attention and self.attention is not None)
             detail = self.model.last_stats
         else:
             scores = self.model.run(["log_probs"], {"video": normalized_video(crops)})[0]
@@ -71,7 +82,19 @@ class Reader:
         scores = np.asarray(scores, dtype="<f4").reshape(len(crops), VOCAB)
         if not np.isfinite(scores).all():
             raise ValueError("Nonfinite reader output")
+        if attention and self.attention is not None:
+            self.final_grid = scores
         return scores, {**detail, "modelMs": round(ms, 3)}
+
+    def rescore(self, candidates):
+        # Node sends this immediately after the matching decode, under the same
+        # exclusive request. Consume the features before servicing another turn.
+        memory, grid = self.model.encoder_output, self.final_grid
+        self.model.encoder_output = None
+        self.final_grid = None
+        if memory is None or grid is None or self.attention is None:
+            raise ValueError("No matching encoder output for attention decoding.")
+        return self.attention.propose(memory, grid, candidates)
 
 
 def send(meta, payload=b""):
@@ -94,14 +117,27 @@ def main():
     source = sys.stdin.buffer
     while header := source.read(8):
         meta_len, data_len = struct.unpack("<II", header)
-        if meta_len > 1024 or not 2 * 7744 <= data_len <= 300 * 7744 or data_len % 7744:
+        if meta_len > 1024 or data_len > 300 * 7744:
             raise ValueError("Invalid inference packet")
         request = json.loads(source.read(meta_len))
         data = source.read(data_len)
         if len(data) != data_len:
             return
+        if request.get("op") == "rescore":
+            if data_len > 65536:
+                raise ValueError("Candidate list exceeds the window limit.")
+            try:
+                candidate = reader.rescore(json.loads(data))
+            except Exception:
+                # The caller still has the CTC grid and can finish this reading.
+                candidate = None
+                print("Attention rescoring unavailable for this window.", file=sys.stderr)
+            send({"candidate": candidate})
+            continue
+        if data_len < 2 * 7744 or data_len % 7744:
+            raise ValueError("Invalid mouth crop dimensions.")
         crops = np.frombuffer(data, np.uint8).reshape(-1, 88, 88)
-        output, stats = reader.run(crops, request.get("sequence"))
+        output, stats = reader.run(crops, request.get("sequence"), request.get("attention") is True)
         send(stats, output.tobytes())
         del data, crops, output
 

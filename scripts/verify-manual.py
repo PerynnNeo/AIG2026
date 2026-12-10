@@ -98,7 +98,7 @@ def verify_word_repair(page):
     rows = page.locator("#history .line")
     initial_rows = rows.count()
     sounded_count = page.evaluate("sounded.length")
-    page.locator("#predictive-enabled").select_option("incremental")
+    page.locator("#speech-mode-predictive").check()
     # Make two stable visual readings of the prefix. A synthesized utterance
     # does not count as heard until the fake device fires its playback event.
     prefix = "could you pass that to"
@@ -162,7 +162,6 @@ def verify_word_repair(page):
     expect(page.locator("#aud-final")).to_have_text("Bring the jug.")
     assert page.evaluate("voiceRequests.length") == requests
     page.locator("#repair-close").click()
-    page.locator("#predictive-enabled").select_option("manual")
     page.evaluate('testFinal("A fresh sentence")')
     expect(rows.first).to_have_text("A fresh sentence")
     expect(rows).to_have_count(initial_rows+3)
@@ -186,7 +185,7 @@ def main():
                 expect(page.locator("#warm-status")).to_contain_text("Reader prepared in 1.8 s")
                 expect(page.locator("#reader-runtime")).to_have_text("WASM · 4 threads")
                 expect(page.locator("#capture-state")).to_have_text("Camera off")
-                page.locator("#predictive-enabled").select_option("manual")
+                page.locator("#speech-mode-predictive").check()
                 page.locator("#setup").click()
                 page.locator("#voice-provider").select_option("device")
                 page.locator("#enable").click()
@@ -206,7 +205,7 @@ def main():
                 expect(page.locator("#aud-final")).to_have_text("CALL DAD")
                 assert not page.evaluate("voiceRequests.length")
 
-                page.evaluate('testFinal("THANK YOU")')
+                page.evaluate('testFinal("THANK YOU",null,{selectionReview:true})')
                 expect(page.locator("#aud-final")).to_have_text("CALL DAD")
                 page.locator("#history .rowactions button").first.click()
                 page.locator("#say-edit").click()
@@ -215,7 +214,6 @@ def main():
                 expect(page.locator("#aud-final")).to_have_text("THANK YOU")
                 assert page.evaluate("sounded") == ["THANK YOU"]
 
-                page.locator("#predictive-enabled").select_option("final")
                 page.evaluate('testFinal("I KNOW",null,{activeMotionSeconds:0.75,alternateTexts:["HELLO"]})')
                 expect(page.locator("#review-latest")).to_be_visible()
                 expect(page.locator("#caption-kind")).to_contain_text("Short reply")
@@ -229,7 +227,6 @@ def main():
                 expect(page.locator("#caption-kind")).to_contain_text("Delayed reading")
                 expect(page.locator("#aud-final")).to_have_text("THANK YOU")
                 assert page.evaluate("voiceRequests.length") == 1
-                page.locator("#predictive-enabled").select_option("predictive")
                 page.evaluate('testSmallImage();testDraft("WE CAN SEE");testFinal("WE CAN SEE",null,{minSourceCropWidthPx:41})')
                 expect(page.locator("#caption-kind")).to_contain_text("Small mouth image")
                 expect(page.locator("#review-latest")).to_be_visible()
@@ -238,27 +235,29 @@ def main():
                 page.locator("#review-latest").click()
                 expect(page.locator("#revision")).to_have_value("WE CAN SEE")
                 page.locator("#edit .close").click()
-                page.locator("#predictive-enabled").select_option("final")
                 page.evaluate('testFinal("PENDING AUTOMATIC WORDS")')
                 page.wait_for_function("voiceRequests.length===2")
-                page.locator("#predictive-enabled").select_option("manual")
+                page.locator("#voice-toggle").click()  # Stop the queued device utterance before it sounds.
                 page.evaluate("finishVoice()")
                 expect(page.locator("#aud-final")).to_have_text("THANK YOU")
                 assert page.evaluate("sounded") == ["THANK YOU"]
                 assert page.evaluate("releaseEvents.filter(e=>e.kind==='manual-release').map(e=>e.decision)") == ["show","speak"]
-                page.locator("#predictive-enabled").select_option("final")
+                page.locator("#voice-toggle").click()
                 original_count = page.locator("#history .record").count()
-                page.evaluate('testFinal("HELLO MY",null,{phraseId:"long",continues:true});testDraft("NAME","long")')
+                page.evaluate('testFinal("HELLO MY",null,{phraseId:"long",continues:true,selectionReview:true});testDraft("NAME","long")')
                 expect(page.locator("#draft")).to_have_text("HELLO MY NAME")
                 expect(page.locator("#history .record")).to_have_count(original_count)
                 expect(page.locator("#aud-final")).to_have_text("THANK YOU")
                 page.evaluate('testFinal("NAME IS",null,{phraseId:"long",start:2.9,end:4.5});testEnd("long")')
                 expect(page.locator("#history .record")).to_have_count(original_count+1)
                 expect(page.locator("#history .line").first).to_have_text("HELLO MY NAME IS")
-                expect(page.locator("#aud-final")).to_have_text("HELLO MY NAME IS")
+                expect(page.locator("#aud-final")).to_have_text("THANK YOU")
+                page.locator("#review-latest").click()
+                page.locator("#say-edit").click()
                 page.wait_for_function("voiceRequests.length===3")
                 assert page.evaluate("voiceRequests[2]") == "HELLO MY NAME IS"
                 page.evaluate("finishVoice()")
+                expect(page.locator("#aud-final")).to_have_text("HELLO MY NAME IS")
                 page.locator("#history .rowactions button").first.click()
                 expect(page.locator("#revision")).to_have_value("HELLO MY NAME IS")
                 page.locator("#revision").fill("Hello, my name is Jo.")

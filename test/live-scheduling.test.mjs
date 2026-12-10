@@ -1,14 +1,42 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {blankReadingEvidence,endpointFrames,createWindowDecoder,needsRivals,makeLiveWorkerPool,wholeClipChoices} from "../public/live-vision.js";
-import {mouthEvidence,windowQuality} from "../public/live-mouth.js";
+import {blankReadingEvidence,endpointFrames,createWindowDecoder,needsRivals,makeLiveWorkerPool,wholeClipChoices,timeVisualWindow,joinWindows} from "../public/live-vision.js";
+import {mouthEvidence,windowQuality,sampledCrops} from "../public/live-mouth.js";
 import {validSignature} from "../public/live-learning.js";
 import {handleReaderMessage} from "../public/sentence-worker.js";
-import {SIDE,VOCAB} from "../public/sentence-signal.js";
+import {decodeCTC,FPS,SIDE,VOCAB} from "../public/sentence-signal.js";
 
 const frames=n=>Array.from({length:n},(_,i)=>({t:i/25}));
 const result={text:"HELLO",hypotheses:[{text:"HELLO",visualLogScore:-1}]};
 const evaluated=()=>({result,timing:{queueMs:50,modelMs:830,decodeMs:12,reusedDecode:false}});
+
+test("20 and 25 fps Live windows keep a word emitted on the last model frame",()=>{
+  const tokens=new Array(VOCAB).fill("<unk>");
+  tokens[1]="▁YES";tokens[2]="▁PLEASE";
+  for(const cameraFPS of [20,25]){
+    const start=2,cut=new Uint8Array(SIDE*SIDE);
+    const frames=Array.from({length:cameraFPS+1},(_,i)=>({t:start+i/cameraFPS,cut}));
+    const {count}=sampledCrops(frames);
+    const grid=new Float32Array(count*VOCAB).fill(-100);
+    for(let i=0;i<count;i++)grid[i*VOCAB+(i===4?1:i===count-1?2:0)]=0;
+    const raw=decodeCTC(grid,[count,VOCAB],tokens);
+    assert.equal(raw.text,"YES PLEASE");
+    const window=timeVisualWindow({...raw,hypotheses:[raw],reviewCandidate:raw,continuousCandidate:raw},start,count);
+    for(const path of [window,...window.hypotheses,window.reviewCandidate,window.continuousCandidate]){
+      assert.equal(path.words.at(-1).text,"PLEASE");
+      assert.equal(path.words.at(-1).start,frames.at(-1).t);
+      assert.equal(path.words.at(-1).end,window.gridEnd);
+      assert.equal(path.words.length,2);
+    }
+    const nextStart=start+0.8;
+    const next=timeVisualWindow({words:[
+      {text:"PLEASE",start:.2,end:.24},{text:"WAIT",start:.52,end:.56}
+    ]},nextStart,FPS);
+    const joined=joinWindows(window.words,next.words,nextStart,window.gridEnd);
+    assert.deepEqual(joined.words.map(w=>w.text),["YES","PLEASE","WAIT"]);
+    assert.equal(joined.conflict,false);
+  }
+});
 
 
 test("a slow isolated-word endpoint and its later finalized clip require exactly one evaluation",async()=>{
@@ -60,6 +88,21 @@ test("a reset invalidates late model results and every final requests CTC rivals
   assert.equal(needsRivals({...final,kind:"draft",frames:frames(100)},false),false);
   assert.equal(needsRivals({...final,frames:frames(100)},true),true);
   assert.equal((await decoder.run(final,true,evaluated)).timing.reusedDecode,false);
+});
+
+test("an attention final reuses only an endpoint with the same decoder and frames",async()=>{
+  const job={id:"p1",frames:frames(25)},decoder=createWindowDecoder();
+  let calls=0;
+  const evaluate=()=>{calls++;return evaluated();};
+  await decoder.run({...job,kind:"draft",attention:false},true,evaluate);
+  const fresh=await decoder.run({...job,kind:"final",attention:true},true,evaluate);
+  assert.equal(calls,2);assert.equal(fresh.timing.reusedDecode,false);
+  await decoder.run({...job,kind:"endpoint",attention:true},true,evaluate);
+  const reused=await decoder.run({...job,kind:"final",attention:true},true,evaluate);
+  assert.equal(calls,3);assert.equal(reused.timing.reusedDecode,true);
+  await decoder.run({...job,kind:"endpoint",attention:true},true,evaluate);
+  await decoder.run({...job,kind:"final",attention:false},true,evaluate);
+  assert.equal(calls,5);
 });
 
 test("a clean idle worker can be reused until expiry; a discarded worker is never reissued",t=>{

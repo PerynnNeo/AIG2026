@@ -14,7 +14,26 @@ button,.file-label{min-height:40px;border:1px solid transparent;border-radius:7p
 
 /* Keep opt-in speech controls and the recorded-clip input within the private operator view. */
 .panel select, #cloud-settings input:not([type=checkbox]):not([type=file]) {box-sizing:border-box;max-width:100%;border:1px solid #a9bfac;border-radius:6px;padding:.55rem;background:white;color:var(--ink);font:inherit}
-#predictive-enabled {display:block;width:100%;margin:.4rem 0}
+.speech-settings {container-type:inline-size}
+.speech-modes {display:grid;gap:8px;min-width:0;margin:13px 0 0;padding:0;border:0}
+.speech-choice {display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;gap:10px;
+  padding:11px 12px;border:1px solid var(--rim);border-radius:9px;background:#fffefa;cursor:pointer}
+.speech-choice:hover {border-color:#94ac97}
+.speech-choice:has(:checked) {border-color:var(--moss);background:#edf4e7}
+.speech-choice:has(:focus-visible) {outline:3px solid #b77e27;outline-offset:2px}
+.speech-choice input {width:18px;height:18px;margin:2px 0 0;accent-color:var(--moss)}
+.speech-choice strong {display:block;color:var(--ink);font-size:.97rem;line-height:1.35}
+.speech-choice span span {display:block;margin-top:3px;color:var(--muted);font-size:.87rem;line-height:1.4}
+.speech-pause {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;
+  margin-top:15px;padding-top:13px;border-top:1px solid var(--rim)}
+.speech-pause label {font-size:.91rem;font-weight:620}
+.speech-pause select {min-height:42px}
+.speech-pause .small {flex-basis:100%;margin:0}
+.speech-settings :is(.readout,[role=status]):empty {margin:0}
+.learning-actions {display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;
+  margin-top:12px;padding-top:8px;border-top:1px solid var(--rim)}
+.learning-actions .readout {margin:0}
+@container (min-width:30rem) {.speech-modes {grid-template-columns:repeat(2,minmax(0,1fr))}}
 .replay-tools .file-label {margin:.45rem .6rem .4rem 0}
 [hidden] {display:none!important}
 :focus-visible {outline:3px solid #798e39;outline-offset:3px}

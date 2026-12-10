@@ -7,6 +7,7 @@
   <title>Account and reading setup · Rentak</title>
   <link rel="stylesheet" href="live.css">
   <link rel="stylesheet" href="onboarding.css">
+  <link rel="stylesheet" href="laptop-camera.css">
   <script type="module" src="onboarding.js"></script>
 </head>
 <body class="setup-page">
@@ -66,7 +67,8 @@
       <div class="setup-card">
         <h2>Your camera setup</h2>
         <p>Sit in steady light with your whole face visible. You can mouth the readings silently.</p>
-        <p>Rentak saves a compact movement pattern with each reading you confirm. Live can use those examples for personal suggestions. The video stays in this tab and your microphone stays off.</p>
+        <p>Rentak saves a compact movement pattern with each reading you confirm. Live can use those examples for personal suggestions. Your microphone stays off.</p>
+        <div id="intro-camera-settings"><div data-laptop-camera hidden></div></div>
         <label class="consent"><input id="consent" type="checkbox"><span>Use my camera and save the readings I confirm to my Rentak account.</span></label>
         <button type="button" id="begin-readings" class="primary wide" disabled>Open camera and begin</button>
         <div class="setup-alternate">
@@ -105,6 +107,7 @@
           </div>
           <label for="camera-input">Camera</label>
           <select id="camera-input"><option value="">System default camera</option></select>
+          <div id="practice-camera-settings"></div>
           <p id="camera-message" class="field-help" role="status"></p>
           <button id="open-camera" type="button" class="outline">Open camera</button>
         </div>

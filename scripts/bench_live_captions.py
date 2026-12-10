@@ -59,15 +59,27 @@ VOICE_DRAIN_MS = 15000
 
 
 def configure_output(page, args):
-    timing = page.locator("#predictive-enabled")
-    modes = timing.locator("option").evaluate_all("(items)=>items.map(o=>o.value)")
-    if args.release_mode in modes:
-        timing.select_option(args.release_mode)
-    elif args.device_speech or args.release_mode != "continuous":
-        raise RuntimeError(f"This build does not offer {args.release_mode!r} speech timing.")
-    # A legacy captions-only overlay may predate continuous timing. Keep its
-    # original selected mode, and still explicitly turn off voice.
-    mode = timing.input_value()
+    radios = page.locator("input[name='speech-mode']")
+    if radios.count():
+        mode = args.release_mode or ("predictive" if args.immediate else "continuous")
+        if args.immediate and mode != "predictive":
+            raise ValueError("Immediate private previews require Predictive speech on this build.")
+        selected = page.locator(f"#speech-mode-{mode}")
+        if not selected.count():
+            raise ValueError(f"This build has no {mode!r} speech mode. Choose continuous or predictive.")
+        selected.check()
+    else:
+        # Archived overlays used a five-option selector and a separate preview checkbox.
+        timing = page.locator("#predictive-enabled")
+        modes = timing.locator("option").evaluate_all("(items)=>items.map(o=>o.value)")
+        requested = args.release_mode or "continuous"
+        if requested in modes:
+            timing.select_option(requested)
+        elif args.device_speech or requested != "continuous":
+            raise ValueError(f"This historical build has no {requested!r} speech mode.")
+        mode = timing.input_value()
+        if args.immediate:
+            page.locator("#fast-preview").check()
     page.click("#setup")
     provider = "device" if args.device_speech else "captions"
     providers = page.locator("#voice-provider option").evaluate_all("(items)=>items.map(o=>o.value)")
@@ -94,7 +106,7 @@ def configure_output(page, args):
             speak(u);
           };
         }""")
-        if mode != "continuous":
+        if not radios.count() and mode != "continuous":
             page.click("#enable")
             page.wait_for_function("document.querySelector('#voice-toggle').getAttribute('aria-pressed')==='true'")
     page.locator("#settings .close").click()
@@ -185,8 +197,6 @@ def run(args, directory):
             page.goto(url)
             mode = configure_output(page,args)
             init_audio_trace(page)
-            if args.immediate:
-                page.check("#fast-preview")
             for clip in data["clips"][:args.clips]:
                 buf = (args.manifest.parent / clip["file"]).read_bytes()
                 page.evaluate(REPLAY, {"bytes": base64.b64encode(buf).decode(), "count": clip["frames"]})
@@ -289,14 +299,14 @@ if __name__ == "__main__":
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--manifest", type=Path, default=ROOT/".rentak/eval/lrs3/manifest.json")
     ap.add_argument("--clips", type=int, default=8)
-    ap.add_argument("--immediate", action="store_true", help="Enable immediate tentative previews")
+    ap.add_argument("--immediate", action="store_true", help="Use Predictive speech for immediate previews, or the preview checkbox in an older build")
     ap.add_argument("--overlay", type=Path, help="Source files from a baseline checkout")
     ap.add_argument("--output", type=Path)
     ap.add_argument("--full-face",type=Path,help="JSON map of video filenames or MP4 stems to references, beside the video files")
     ap.add_argument("--url",default="http://127.0.0.1:3000/live.html",
                     help="Running local Live page for full-face replay. Sign in using RENTAK_TEST_USERNAME and RENTAK_TEST_PASSWORD.")
     ap.add_argument("--device-speech",action="store_true",help="Measure muted installed device speech during replay")
-    ap.add_argument("--release-mode",default="continuous",choices=["continuous","incremental","predictive","final"],help="Speech timing during replay")
+    ap.add_argument("--release-mode",choices=["continuous","predictive","incremental","final"],help="Speech timing during replay (incremental and final require a historical build)")
     ap.add_argument("--browser",default=None,help="Installed browser channel, e.g. msedge for Windows voices or H.264 playback")
     args=ap.parse_args()
     if args.full_face:

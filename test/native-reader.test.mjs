@@ -48,6 +48,26 @@ async function start(t,nativeReader){
   })};
 }
 
+test('only an attention-capable final requests a decoded reading from the local server', async () => {
+  const modes=[];
+  const reading={text:'BLUE',words:[],continuousCandidate:{text:'BLEW',words:[]}};
+  const request=async(url,opts)=>{
+    if(url.endsWith('/status'))return Response.json({available:true});
+    if(url.endsWith('/prepare'))return Response.json({runtimeInfo:{backend:'native',attention:true}});
+    if(url.endsWith('/tokens'))return Response.json(Array(5049).fill('a'));
+    modes.push(opts.headers['X-Rentak-Decode']);
+    if(opts.headers['X-Rentak-Decode'])return Response.json({reading,timing:{modelMs:5,finalDecodeMs:10}});
+    return new Response(new Float32Array(2*5049).buffer);
+  };
+  const native=await openNativeReader(()=>{}, {location:{protocol:'http:',hostname:'localhost'},request});
+  const pixels=new Uint8Array(2*88*88);
+  assert.equal((await native.infer(pixels,2,'p1')).data.length,2*5049);
+  const final=await native.infer(pixels,2,'p1',true);
+  assert.deepEqual(final.reading,reading);
+  assert.equal(final.timing.finalDecodeMs,10);
+  assert.deepEqual(modes,[undefined,'attention']);
+});
+
 function packet(meta,bytes=Buffer.alloc(0)) {
   const json=Buffer.from(JSON.stringify(meta)), header=Buffer.alloc(8);
   header.writeUInt32LE(json.length);header.writeUInt32LE(bytes.length,4);

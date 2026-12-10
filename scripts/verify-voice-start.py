@@ -36,7 +36,7 @@ def check(browser, origin):
     page = ctx.new_page()
     page.goto(origin + "/live.html")
     start, toggle = page.locator("#start"), page.locator("#voice-toggle")
-    expect(page.locator("#predictive-enabled")).to_have_value("continuous")
+    expect(page.locator("#speech-mode-continuous")).to_be_checked()
 
     # The Start gesture enables the first local voice. No settings or preview needed.
     start.click()
@@ -51,9 +51,15 @@ def check(browser, origin):
     assert "good morning everyone" == page.evaluate("sounded.join(' ').toLowerCase()")
     expect(page.locator("#review-latest")).to_be_hidden()
     assert page.locator("#aud-final").inner_text().lower() == "good morning everyone"
+    page.locator("#speech-mode-predictive").check()
     start.click()
+    expect(toggle).to_have_attribute("aria-pressed", "true")
+    page.evaluate('testFinal("Good evening everyone", "someone", {selectionReview:true})')
+    expect(page.locator("#review-latest")).to_be_visible()
+    assert page.evaluate("voiceRequests.length") == 1
     page.locator("#stop").click()
     expect(toggle).to_have_attribute("aria-pressed", "false")
+    page.locator("#speech-mode-continuous").check()
     start.click()
     expect(toggle).to_have_attribute("aria-pressed", "true")
     # A track loss after a usable segment releases the captured prefix exactly once.
@@ -83,6 +89,7 @@ def check(browser, origin):
     toggle.click()
     expect(toggle).to_have_attribute("aria-pressed", "false")
     page.reload()
+    page.locator("#speech-mode-predictive").check()
     start.click()
     expect(page.locator("#capture-state")).to_contain_text("Reading live")
     expect(page.locator("#voice-provider")).to_have_value("captions")

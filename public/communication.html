@@ -668,8 +668,9 @@ function runSample() {
 async function cameraPreview() {
   const generation=++cameraGeneration;state.cameraError="";
   try {
-    if(!navigator.mediaDevices?.getUserMedia)throw new Error("unsupported");
-    const pending=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});
+    const camera=globalThis.rentakAccount && !loan ? await import("./webcam.js") : null;
+    const pending=camera && camera.laptopCameraSource()!==undefined ? await camera.openWebcam() :
+      await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});
     if(generation!==cameraGeneration||state.page!=="speak"){pending.getTracks().forEach(t=>t.stop());return;}
     if(stream)stream.getTracks().forEach(t=>t.stop());stream=pending;
     render();announce("Camera preview is on. The sample input is simulated.");

@@ -43,21 +43,17 @@ def auth(page, name, register=False):
 def enter_live(page, url, count):
     page.goto(url + "/live.html")
     expect(page.locator("#training-count")).to_have_text(count)
-    page.locator("#predictive-enabled").select_option("manual")
+    page.locator("#speech-mode-predictive").check()
     page.locator("#start").click()
 
 
 def read(page, sample, wording):
-    page.evaluate('s=>window.testFinal("OTHER VISUAL WORDS", null, {signature:s})', sample)
+    page.evaluate('s=>window.testFinal("OTHER VISUAL WORDS", null, {signature:s, selectionReview:true})', sample)
     expect(page.locator("#caption")).to_have_text(wording)
 
 def check_blank_recovery(page, sample, wording):
-    page.locator("#setup").click()
-    page.locator("#voice-provider").select_option("device")
-    page.locator("#enable").click()
+    expect(page.locator("#voice-provider")).to_have_value("device")
     expect(page.locator("#voice-toggle")).to_have_attribute("aria-pressed", "true")
-    page.locator("#settings .close").click()
-    page.locator("#predictive-enabled").select_option("predictive")
     rows = page.locator("#history .line")
     assert page.evaluate("s=>testBlank(s)", sample) is True
     expect(rows).to_have_text([wording])
@@ -83,7 +79,7 @@ def check_blank_recovery(page, sample, wording):
 
     # Continuous mode speaks the actual matched phrase even if the decoder
     # emitted zero tokens. Disabling learning affects subsequent turns.
-    page.locator("#predictive-enabled").select_option("continuous")
+    page.locator("#speech-mode-continuous").check()
     assert page.evaluate("s=>testBlank(s)", sample)
     page.wait_for_function("word=>voiceRequests.includes(word)", arg=wording)
     page.evaluate("finishVoice()")

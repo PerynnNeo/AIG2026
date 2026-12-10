@@ -14,7 +14,8 @@ let log = [];
 let clock = null;
 let dropped = 0;
 let origin = "webcam";
-let mode = "final";
+const selectedSpeechMode = () => document.getElementById("speech-mode-predictive").checked ? "predictive" : "continuous";
+let mode = selectedSpeechMode();
 let trial = null;
 let trials = [];
 
@@ -35,7 +36,7 @@ function releasePlayer() {
 }
 function beginLog(input, startedAt = performance.now()) {
   origin = input;
-  mode = document.getElementById("predictive-enabled")?.value || "final";
+  mode = selectedSpeechMode();
   clock = startedAt;
   log = [];
   dropped = 0;
@@ -156,7 +157,7 @@ const trialStatus = document.getElementById("trial-status");
 trialStart.onclick = () => {
   const selected = trialMethod.value;
   trial = {start:performance.now(), source:selected === "current" ? (source ? "local-video" : "webcam") : selected,
-    mode:selected === "current" ? document.getElementById("predictive-enabled").value : "manual",
+    mode:selected === "current" ? selectedSpeechMode() : "manual",
     warmup:trialSetup.value};
   trialStart.disabled = true;
   trialMethod.disabled = trialSetup.disabled = true;

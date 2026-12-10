@@ -1,0 +1,7 @@
+.laptop-camera { margin: .75rem 0; font-size: .93rem; }
+.laptop-camera summary { cursor: pointer; }
+.laptop-camera p { margin: .6rem 0; }
+.laptop-camera label { display: block; font-weight: 600; }
+.laptop-camera input { display: block; box-sizing: border-box; width: 100%; margin: .25rem 0 .5rem; padding: .55rem; border: 1px solid #a9bfac; border-radius: 6px; font: inherit; }
+.laptop-camera button { margin: .15rem .25rem .15rem 0; }
+.laptop-camera [role=status]:empty { display: none; }

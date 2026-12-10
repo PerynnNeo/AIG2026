@@ -101,3 +101,23 @@ test("native and browser inference both return the timed continuous choice to Li
     assert.equal(last.value.continuousCandidate.words[0].start,0);
   }
 });
+
+test("the trained final decoder scores visual alternatives, retains timing and the original, and preserves polarity", async () => {
+  const tokens=Array(VOCAB).fill("<unk>");
+  ["▁COAT","▁GOAT","▁NOT"].forEach((word,i)=>{tokens[i+1]=word;});
+  const values=new Float32Array(VOCAB).fill(-100);
+  values[0]=-8;values[1]=-0.7;values[2]=-1.0;values[3]=-1.6;
+  const run=proposeReading=>decodeVisualWindow(values,[1,VOCAB],tokens,{rerank:true,corpus:null,proposeReading});
+  const changed=await run(async choices=>{
+    assert.ok(choices.some(h=>h.tokenIds[0]===2));
+    return {tokenIds:[2],frames:[0]};
+  });
+  assert.equal(changed.rawText,"COAT");
+  assert.equal(changed.continuousCandidate.text,"GOAT");
+  assert.equal(changed.continuousCandidate.words[0].end,1/25);
+  assert.ok(changed.hypotheses.every(h=>!("tokenIds" in h)));
+  for (const invalid of [null,{tokenIds:[3],frames:[0]},{tokenIds:[2],frames:[1]}]) {
+    const fallback=await run(async()=>invalid);
+    assert.equal(fallback.continuousCandidate.text,"COAT");
+  }
+});

@@ -54,6 +54,11 @@ function notifyTabs(){
   try{localStorage.setItem(changeKey,crypto.randomUUID());}catch{ /* Storage can be unavailable in private mode. */ }
 }
 function show(viewName,heading){
+  if(viewName==="intro" || viewName==="practice"){
+    $(viewName+"-camera-settings").append(document.querySelector("[data-laptop-camera]"));
+    if(!refreshCameras)refreshCameras=bindCameraPicker($("camera-input"));
+    else void refreshCameras();
+  }
   const changing=view!==null;
   views.forEach(id=>{$(id).hidden=id!==viewName;});
   view=viewName;
@@ -80,6 +85,7 @@ function updateBusy(value){
     "manage-calibrate","reset-readings","keep-readings","remove-readings","consent"])$(id).disabled=value;
   $("begin-readings").disabled=value||!$("consent").checked;
   if(view==="practice")updateControls();
+  if(view==="intro")$("camera-input").disabled=value;
 }
 function showIntro(){
   const saved=account.completedSteps;
@@ -109,6 +115,7 @@ function showSummary(manage=false){
   show("complete","complete-title");
 }
 function routeAccount(){
+  globalThis.rentakAccount=account;
   if(!account){$("auth-form").reset();setLogin(login);show("auth","welcome-title");return;}
   if(account.completed && !(params.get("calibrate")==="1" && account.completedSteps<ONBOARDING_STEPS.length)){
     showSummary(params.get("manage")==="1");return;
@@ -235,7 +242,6 @@ async function openPreview(){
   stopPreview();
   const version=cameraVersion;
   preview="opening";updateControls();$("camera-message").textContent="Opening the camera…";
-  if(!refreshCameras)refreshCameras=bindCameraPicker($("camera-input"));
   try{
     camera=createOnboardingCapture({video:$("camera"),
       onStatus:text=>{if(version===cameraVersion)$("camera-message").textContent=text;},

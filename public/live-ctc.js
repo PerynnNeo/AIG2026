@@ -21,7 +21,7 @@ function bestSymbols(values, offset, size, count) {
   }
   return best;
 }
-function toWords(ids, frames, tokens, fps, values) {
+export function alignedTokenWords(ids, frames, tokens, fps, values) {
   const words = [];
   ids.forEach((id, i) => {
     const piece = tokens[id];
@@ -78,7 +78,7 @@ function alignmentScores(values, size, sequences) {
 export function alignmentLogScore(values, size, ids) {
   return alignmentScores(values,size,[ids])[0];
 }
-export function decodeAlternatives(values, tokens, {width = 8, symbols = 8, fps = 25, exact = false} = {}) {
+export function decodeAlternatives(values, tokens, {width = 8, symbols = 8, fps = 25, exact = false, includeTokens = false} = {}) {
   const size = tokens.length, steps = values.length / size;
   if (!Number.isInteger(steps) || steps <= 0 || size < 3) throw Error("Invalid CTC score grid.");
   let beam = [{ids: [], key: "", blank: 0, token: impossible, best: 0, frames: [], total: 0}];
@@ -136,14 +136,22 @@ export function decodeAlternatives(values, tokens, {width = 8, symbols = 8, fps 
     }
   }
   const readings = new Map();
+  const bestTokenization = new Map();
   if(exact && !beam.some(item=>item.key===greedy.ids.map(id=>","+id).join(""))) beam.push(greedy);
   const exactScores=exact?alignmentScores(values,size,beam.map(item=>item.ids)):null;
   for (const [i,item] of beam.entries()) {
-    const words = toWords(item.ids, item.frames, tokens, fps, values), text = words.map(w => w.text).join(" ");
+    const words = alignedTokenWords(item.ids, item.frames, tokens, fps, values), text = words.map(w => w.text).join(" ");
     const total=exact ? exactScores[i] : item.total;
     const other = readings.get(text);
-    if (other) other.visualLogScore = logAdd(other.visualLogScore, total);
-    else readings.set(text, {text, words, visualLogScore: total});
+    const reading = other ?? {text, words, visualLogScore: total};
+    if (other) reading.visualLogScore = logAdd(other.visualLogScore, total);
+    else readings.set(text, reading);
+    // Score the strongest single tokenization with the trained decoder while
+    // retaining all tokenizations' probability mass in the visual score.
+    if (includeTokens && (!other || total > bestTokenization.get(text))) {
+      bestTokenization.set(text, total);
+      reading.tokenIds = item.ids;
+    }
   }
   return [...readings.values()].sort((a, b) => b.visualLogScore - a.visualLogScore);
 }

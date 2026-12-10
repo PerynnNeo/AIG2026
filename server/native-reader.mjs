@@ -4,6 +4,8 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ApiError, json, readBody } from './http.mjs';
+import { decodeVisualWindow } from '../public/visual-decode.js';
+import { readConversationCorpus } from '../public/conversation-corpus.js';
 
 const SIDE = 88, VOCAB = 5049, MAX_FRAMES = 300;
 const unavailable = () => new ApiError(503, 'reader_unavailable', 'The native reader is unavailable. The browser reader can continue on this device.');
@@ -41,6 +43,18 @@ export function createNativeReader({project, directory, disabled = false, idleMs
   const vocabulary = path.join(directory, 'tokens.json');
   const installed = () => !disabled && [executable, script, model, vocabulary].every(file => existsSync(file));
   let daemon, starting, info, occupied = false, idle;
+  let decoderAssets;
+  async function verifiedTokens() {
+    const bytes = await readFile(vocabulary);
+    if (createHash('sha256').update(bytes).digest('hex') !== '97f0f20cfebadaf51f7cdb9e7a26835fa0fbd6a956701434e899a4f9934d979c') throw unavailable();
+    return bytes;
+  }
+  function loadDecoderAssets() {
+    decoderAssets ??= Promise.all([verifiedTokens(), readFile(path.join(project,'public','models','conversation-tm1-v1.json'))])
+      .then(([tokens, corpus]) => ({tokens:JSON.parse(tokens), corpus:readConversationCorpus(JSON.parse(corpus))}))
+      .catch(error => { decoderAssets = null; throw error; });
+    return decoderAssets;
+  }
 
   function close(expected = daemon) {
     if (!expected || expected !== daemon) return;
@@ -59,6 +73,15 @@ export function createNativeReader({project, directory, disabled = false, idleMs
       if (packet.done || worker !== daemon) throw unavailable();
       return packet.value;
     } finally { clearTimeout(timer); }
+  }
+  function exchange(worker, details, bytes) {
+    const metadata = Buffer.from(JSON.stringify(details));
+    const header = Buffer.allocUnsafe(8);
+    header.writeUInt32LE(metadata.length); header.writeUInt32LE(bytes.length, 4);
+    worker.child.stdin.write(header);
+    worker.child.stdin.write(metadata);
+    worker.child.stdin.write(bytes);
+    return next(worker, 55_000);
   }
   function prepare() {
     if (!installed()) throw unavailable();
@@ -91,8 +114,7 @@ export function createNativeReader({project, directory, disabled = false, idleMs
     }
     if (pathname === '/api/reader/tokens' && req.method === 'GET') {
       if (!installed()) throw unavailable();
-      const bytes = await readFile(vocabulary);
-      if (createHash('sha256').update(bytes).digest('hex') !== '97f0f20cfebadaf51f7cdb9e7a26835fa0fbd6a956701434e899a4f9934d979c') throw unavailable();
+      const bytes = await verifiedTokens();
       res.writeHead(200, {'Content-Type':'application/json', 'Cache-Control':'no-store'}); res.end(bytes); return;
     }
     if (pathname !== '/api/reader/decode' || req.method !== 'POST') throw new ApiError(404,'reader_route','Unknown reader request.');
@@ -116,14 +138,25 @@ export function createNativeReader({project, directory, disabled = false, idleMs
       worker = daemon;
       clearTimeout(idle);
       const scope = sequence ? createHash('sha256').update(owner+'\n'+sequence).digest('hex') : '';
-      const metadata = Buffer.from(JSON.stringify({sequence:scope}));
-      const header = Buffer.allocUnsafe(8);
-      header.writeUInt32LE(metadata.length); header.writeUInt32LE(bytes.length,4);
-      worker.child.stdin.write(header);
-      worker.child.stdin.write(metadata);
-      worker.child.stdin.write(bytes);
-      const packet = await next(worker, 55_000);
+      const attention = info.attention === true && req.headers['x-rentak-decode'] === 'attention';
+      const packet = await exchange(worker, {sequence:scope, attention}, bytes);
       if (packet.bytes.length !== frames*VOCAB*4 || !Number.isFinite(packet.meta.modelMs)) throw unavailable();
+      if (attention && !res.destroyed) {
+        // Keep the encoder features in the worker. Both inference passes belong
+        // to one authenticated request; a second client cannot replace them.
+        const {tokens, corpus} = await loadDecoderAssets();
+        const scores = new Float32Array(frames * VOCAB);
+        new Uint8Array(scores.buffer).set(packet.bytes);
+        const start = performance.now();
+        const reading = await decodeVisualWindow(scores,[frames,VOCAB],tokens,{
+          rerank:true, corpus, proposeReading:async candidates => {
+            const reply = await exchange(worker,{op:'rescore'},Buffer.from(JSON.stringify(candidates)));
+            return reply.meta.candidate;
+          }
+        });
+        json(res,200,{reading, timing:{...packet.meta, finalDecodeMs:performance.now()-start}});
+        return;
+      }
       res.writeHead(200, {'Content-Type':'application/octet-stream','Cache-Control':'no-store',
         'Content-Length':packet.bytes.length,'X-Rentak-Metrics':JSON.stringify(packet.meta)});
       res.end(packet.bytes);

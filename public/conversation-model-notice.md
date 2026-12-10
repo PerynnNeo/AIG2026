@@ -6,7 +6,7 @@ Rentak’s local continuation model uses the spoken user side of **Taskmaster-1*
 
 ## What runs in the browser
 
-Live loads a 92,029-byte table from the local app and can reuse the browser’s cached copy. Camera startup proceeds independently. A small built-in vocabulary works while the file loads or if it is unavailable. An active reading session keeps its current model through the turn. Saved English phrases can affect private rankings when the speaker enables that option.
+Live loads a 92,029-byte table from the local app and can reuse the browser’s cached copy. Camera startup proceeds independently. A small built-in vocabulary works while the file loads or if it is unavailable. An active reading session keeps its current model through the turn.
 
 The table contains **1,504 two-word contexts** and **386 single-word contexts**, aggregated from **54,334 user turns in 4,939 conversations**. It stores common-word counts and totals. An end-of-sentence count lets a pause compete with another word. Unknown words and discarded alternatives still count toward the denominator. The asset contains no raw transcripts, recording files, conversation IDs, addresses or lists of speaker names.
 

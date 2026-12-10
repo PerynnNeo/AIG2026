@@ -20,12 +20,17 @@ export function createLiveOutput(options){
   const output=original(options);
   window.queuedAudio=[];
   return {...output,getState:()=>({...output.getState(),enabled:true}),
-    enqueue:(_id,text)=>{window.queuedAudio.push(text);return true;}};
+    enqueue:(id,text,meta)=>{
+      window.queuedAudio.push(text);
+      queueMicrotask(()=>options.onLatency({id,text,meta,endToAudioMs:0}));
+      return true;
+    }};
 }
 """
 CHECK = """
 async ({cases})=>{
   const {decodeVisualWindow}=await import('./visual-decode.js');
+  const {normal}=await import('./live-prediction.js');
   const {reviewFinalAlternatives}=await import('./live-final-review.js');
   const {wholeClipChoices}=await import('./live-vision.js?actual');
   const tokens=await (await fetch('/__eval/tokens.json')).json();
@@ -43,6 +48,7 @@ async ({cases})=>{
       selectionReview:result.selection.needsReview,reviewCandidate:result.reviewCandidate,
       alternateTexts:wholeClipChoices(result),finalReview:review,start:0,end:duration,readyAt:performance.now(),
       endedAt:performance.now(),latencyMs:0,staleFinal:false,coverage:1,fps:25,continues:false});
+    await Promise.resolve(); // Predictive captions publish when the transport reports playback start.
     const require=(yes,msg)=>{if(!yes)throw Error('Clip '+clip.id+' '+msg);};
     require(el('caption').textContent===displayed.text,'private caption mismatch');
     if(!el('review-latest').hidden){
@@ -51,8 +57,9 @@ async ({cases})=>{
       require(queuedAudio.length===beforeAudio,'held reading queued audio');
     }else{
       require(!result.selection.needsReview,'review gate bypassed');
-      require(el('aud-final').textContent===displayed.text,'approved caption not published');
-      require(queuedAudio.length===beforeAudio+1,'approved caption did not reach transport');
+      require(normal(el('aud-final').textContent)===normal(displayed.text),'approved caption not published');
+      require(queuedAudio.length===beforeAudio+1 && normal(queuedAudio.at(-1))===normal(displayed.text),
+        'approved wording did not reach transport');
       report.queuedByUI++;
     }
     if(result.reviewCandidate){
@@ -101,7 +108,7 @@ def main():
         page.route(re.compile(r"/live-output\.js$"),lambda route:route.fulfill(content_type="text/javascript",body=OUTPUT))
         page.route("**/__eval/*",lambda route:route.fulfill(path=files[route.request.url.rsplit("/",1)[1]]))
         page.goto(args.origin+"/live.html")
-        page.select_option("#predictive-enabled","final")
+        page.locator("#speech-mode-predictive").check()
         page.locator("#start").click()
         page.wait_for_function("typeof window.deliverWindow==='function'")
         summary=page.evaluate(CHECK,{"cases":cases})

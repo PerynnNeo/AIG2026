@@ -37,14 +37,17 @@ async function payload(req) {
   throw new ApiError(400, 'invalid_json', 'The request could not be read.');
 }
 
-function publicAccount(row) {
-  if (!row) return null;
-  return {id:row.id, username:row.username, completed:row.mode !== null, mode:row.mode,
-    completedSteps:row.progress, totalSteps:ONBOARDING_STEPS.length};
-}
-
-export function createAccounts(stateDir) {
+export function createAccounts(stateDir, {laptopCameraConfigured=false} = {}) {
   let database, pendingPasswords = 0, attempts = [];
+  const isFirst = id => db().prepare('SELECT id FROM accounts ORDER BY rowid LIMIT 1').get()?.id === id;
+  const hasLaptopCamera = id => laptopCameraConfigured && isFirst(id);
+
+  function publicAccount(row) {
+    if (!row) return null;
+    return {id:row.id, username:row.username, completed:row.mode !== null, mode:row.mode,
+      completedSteps:row.progress, totalSteps:ONBOARDING_STEPS.length,
+      ...(hasLaptopCamera(row.id) ? {configuredLaptopCamera:true} : {})};
+  }
   function db() {
     if (database) return database;
     const dir = path.join(stateDir, 'accounts');
@@ -197,7 +200,6 @@ export function createAccounts(stateDir) {
     json(res,200,{account});
   }
 
-  return {handle, requireAccount, account:req=>publicAccount(identify(req)),
-    isFirst:id=>db().prepare('SELECT id FROM accounts ORDER BY rowid LIMIT 1').get()?.id===id,
+  return {handle, requireAccount, account:req=>publicAccount(identify(req)), isFirst, hasLaptopCamera,
     close(){database?.close();database=undefined;}};
 }

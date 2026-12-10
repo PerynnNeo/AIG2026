@@ -8,7 +8,7 @@ import {openWebcam} from "./webcam.js";
 import {startCameraPreview} from "./camera-preview.js";
 
 const CONTEXT = 4.25, OVERLAP = 1.28, PREROLL = 0.38;
-const DEFAULT_PHRASE_PAUSE = 1.2, FIRST_DRAFT = 0.48, DRAFT_INTERVAL = 0.12;
+const DEFAULT_PHRASE_PAUSE = 0.75, FIRST_DRAFT = 0.48, DRAFT_INTERVAL = 0.12;
 const FIRST_LOOK = 0.28;
 const QUEUE_LIMIT = 4;
 const END_CONTEXT = 0.24, STALE_MS = 6000;
@@ -29,6 +29,7 @@ export function endpointFrames(frames,lastMotion){
 }
 export function exactDecode(entry,job,alternatives){
   return !!entry && entry.id===job.id && (!alternatives||entry.alternatives) &&
+    Boolean(entry.attention)===Boolean(job.attention) &&
     entry.frames.length===job.frames.length && entry.frames.every((f,i)=>f===job.frames[i]);
 }
 // Jobs arrive serially from the worker pump. Only the last completed
@@ -45,7 +46,7 @@ export function createWindowDecoder(){
       const token=generation;
       const value=await evaluate();
       if(token!==generation||!value)return null;
-      previous=job.kind==="final"?null:{id:job.id,frames:job.frames,
+      previous=job.kind==="final"?null:{id:job.id,frames:job.frames,attention:job.attention,
         alternatives:alternatives && !!value.result.hypotheses?.length,value};
       return value;
     }
@@ -168,6 +169,15 @@ function absoluteWords(result,start,end){
     Number.isFinite(w.end) && w.end>w.start).map(w=>({text:w.text.trim(),start:clamp(start+w.start,start,end),
       end:clamp(start+w.end,start,end),score:Number.isFinite(w.score)?w.score:null,
       rawText:w.rawText??w.text,selectionReview:!!result.selection?.needsReview})).filter(w=>w.end>w.start);
+}
+
+// Frame i owns [i/FPS, (i+1)/FPS). Camera timestamps identify the instants
+// sampled, so the last timestamp is not the end of the last CTC interval.
+export function timeVisualWindow(result,start,count){
+  const gridEnd=start+count/FPS;
+  const timed=reading=>reading && {...reading,words:absoluteWords(reading,start,gridEnd)};
+  return {...timed(result),gridEnd,hypotheses:(result.hypotheses||[]).map(timed),
+    reviewCandidate:timed(result.reviewCandidate),continuousCandidate:timed(result.continuousCandidate)};
 }
 
 function movementSignature(frames){
@@ -398,18 +408,19 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
   }
   function readFinal(job,result,quality){
     const first=job.frames[0],last=job.frames.at(-1);
-    let words=absoluteWords(result,first.t,last.t),frames=job.frames,start=first.t,conflict=false;
+    const {gridEnd}=result;
+    let words=result.words,frames=job.frames,start=first.t,conflict=false;
     const preferred=(continuousReading() && result.continuousCandidate)||result.reviewCandidate;
     let privateWords=preferred
-      ? absoluteWords(preferred,first.t,last.t).map(w=>({...w,privateOnly:true})) : words;
+      ? preferred.words.map(w=>({...w,privateOnly:true})) : words;
     if(job.standalone&&!pendingWindow){job.rawClipText=result.text;job.alternateTexts=wholeClipChoices(result);}
-    const alternatives=(result.hypotheses||[]).map(h=>({...h,words:absoluteWords(h,first.t,last.t)}));
-    let review=reviewFinalAlternatives(privateWords,alternatives,first.t,last.t);
+    let review=reviewFinalAlternatives(privateWords,result.hypotheses,first.t,gridEnd);
     if(pendingWindow && pendingWindow.id!==job.id)rescuePending("A capture boundary needs review.");
     if(pendingWindow){
       const p=pendingWindow;pendingWindow=null;
-      const merged=joinWindows(p.words,words,first.t,Math.min(p.end,last.t));
-      privateWords=joinWindows(p.privateWords||p.words,privateWords,first.t,Math.min(p.end,last.t)).words;
+      const overlapEnd=Math.min(p.end,gridEnd);
+      const merged=joinWindows(p.words,words,first.t,overlapEnd);
+      privateWords=joinWindows(p.privateWords||p.words,privateWords,first.t,overlapEnd).words;
       words=merged.words;conflict=merged.conflict||p.conflict;frames=unionFrames(p.frames,frames);start=p.start;
       // The newer window re-evaluates its overlap. Earlier owned evidence remains
       // relevant only before the newer window's actual capture interval.
@@ -427,12 +438,12 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
       if(!stable.length && !crossing && split-start>MIN_DURATION){
         drop("The reader returned no words in the committed part of this window.",start,split,job.id,"empty");
       }
-      pendingWindow={id:job.id,onsetWall:job.onsetWall,start:split,end:last.t,words:tail,frames:frames.filter(f=>f.t>=split-0.0001),
-        privateWords:privateWords.filter(w=>center(w)>=split),quality,elapsed,wall:visualTime(last),conflict,review:ownedReview(review,split,last.t),timing:job.timing,queuedAt:job.queuedAt};
+      pendingWindow={id:job.id,onsetWall:job.onsetWall,start:split,end:gridEnd,words:tail,frames:frames.filter(f=>f.t>=split-0.0001),
+        privateWords:privateWords.filter(w=>center(w)>=split),quality,elapsed,wall:visualTime(last),conflict,review:ownedReview(review,split,gridEnd),timing:job.timing,queuedAt:job.queuedAt};
       return;
     }
     // Quiet tail supplies model context. Attach an adaptation signature only to frames owned by this entry.
-    const end=clamp(Math.max(job.lastMotion,...words.map(w=>w.end),...privateWords.map(w=>w.end),...review.conflicts.map(r=>r.at+0.001)),start,last.t);
+    const end=clamp(Math.max(job.lastMotion,...words.map(w=>w.end),...privateWords.map(w=>w.end),...review.conflicts.map(r=>r.at+0.001)),start,gridEnd);
     if(words.length)commit(words,frames,job,start,end,job.endpointWall,quality,elapsed,conflict,review,privateWords);
     else if(end>start+0.15){
       const blank=onBlankReading && needsBlankReading() && blankReadingEvidence(job,result,quality);
@@ -463,10 +474,11 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
       }
       return;
     }
+    job.attention=runtimeInfo?.attention===true && continuousReading() && job.kind!=="draft";
     const decoded=await windowDecoder.run(job,requested,async()=>{
       const began=deps.now(),sample=sampledCrops(job.frames),sentAt=deps.now();
       const waiting=tellWorker(job.kind,{type:"decode",count:sample.count,pixels:sample.pixels.buffer,
-        sequence:sessionKey+"-"+job.id,alternatives:true,rerank:requested},[sample.pixels.buffer]);
+        sequence:sessionKey+"-"+job.id,alternatives:true,rerank:requested,attention:job.attention},[sample.pixels.buffer]);
       decodeCount++;
       if(request)request.job=job;
       const slow=setTimeout(()=>{
@@ -479,7 +491,7 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
       if(token!==version)return null;
       if(result.runtimeInfo)runtimeInfo=result.runtimeInfo;
       lastRealtimeFactor=(deps.now()-sentAt)/Math.max(1,(job.frames.at(-1).t-job.frames[0].t)*1000);
-      return {result,timing:{prepareMs:Math.max(0,sentAt-began)+(result.normalizeMs||0),
+      return {result:timeVisualWindow(result,job.frames[0].t,sample.count),timing:{prepareMs:Math.max(0,sentAt-began)+(result.normalizeMs||0),
         queueMs:Number.isFinite(job.queuedAt)?Math.max(0,began-job.queuedAt):0,
         reusedFrames:result.reusedFrames,frontMs:result.frontMs,encoderMs:result.encoderMs,nativeRoundTripMs:result.nativeRoundTripMs,
         modelMs:result.modelMs??null,decodeMs:result.decodeMs??null,reusedDecode:false}};
@@ -491,9 +503,10 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
     if(job.token!==outstandingDraft || !active || job.id!==active.id || lifecycle!=="running")return;
     if(job.kind==="endpoint" && (job.lastMotion!==active.lastMotion || active.restSince==null))return;
     const start=job.frames[0].t,end=job.frames.at(-1).t;
-    const words=absoluteWords(result,start,end).filter(w=>w.end>lastCommitted+0.001).filter(w=>!lastEmitted.some(old=>sameEvent(old,w)));
-    const hypotheses=(result.hypotheses||[]).map(h=>({
-      words:absoluteWords(h,start,end).filter(w=>w.end>lastCommitted+0.001).filter(w=>!lastEmitted.some(old=>sameEvent(old,w))),
+    const unheard=w=>w.end>lastCommitted+0.001 && !lastEmitted.some(old=>sameEvent(old,w));
+    const words=result.words.filter(unheard);
+    const hypotheses=result.hypotheses.map(h=>({
+      words:h.words.filter(unheard),
       visualLogScore:h.visualLogScore
     }));
     const newWall=deps.now(),captureWall=visualTime(job.frames.at(-1));
@@ -584,7 +597,7 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
         if(moving){
           const onset=pre.find(frame=>frame.t>=signals[0].t)||f;
           const setting=phrasePause();
-          const pauseSeconds=[0.75,1.5,3].includes(setting)?setting:DEFAULT_PHRASE_PAUSE;
+          const pauseSeconds=[0.75,1.2,1.5,3].includes(setting)?setting:DEFAULT_PHRASE_PAUSE;
           active={id:"p"+(++nextPhrase),frames:pre.slice(),nextDraft:0,onset:onset.t,onsetWall:onset.wall,lastMotion:t,lastMotionWall:f.wall,restSince:null,pauseSeconds,
             detailHold:pre.some(p=>p.cut&&p.detailHold)};
           onPhraseStart({phraseId:active.id,onsetWall:onset.wall});

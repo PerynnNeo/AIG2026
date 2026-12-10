@@ -1,20 +1,107 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#12382e">
 <title>Rentak · Live conversation</title><link rel="stylesheet" href="live.css">
+<link rel="stylesheet" href="laptop-camera.css">
+<link rel="stylesheet" href="live-workspace.css">
+<link rel="stylesheet" href="live-tools.css">
+<link rel="stylesheet" href="live-dialogs.css">
 <script src="account-context.js"></script><script src="account-scope.js"></script>
 <script>try{if(sessionStorage.getItem(rentakStorageKey("silent-speech.wireframe.loan.v1"))==="true")location.replace("communication.html#speak");}catch{}</script>
 <script type="module" src="handover.js"></script>
 <script type="module" src="live-replay.js"></script><script type="module" src="live.js"></script></head>
-<body><a class="skip" href="#main">Skip to session</a>
-<header class="mast"><div class="shell banner"><a class="brand" href="live.html" aria-label="Rentak home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span> Rentak</a>
-<nav aria-label="Main"><a aria-current="page" href="live.html">Live session</a><a href="sentence.html">Rehearsal</a><a href="index.html#teach">Word cues</a><a href="communication.html#book">Phrasebook</a><a data-account-link hidden href="onboarding.html?manage=1">My account</a></nav></div></header>
-<main class="shell" id="main"><div class="titlebar"><div><h1>Live conversation</h1><p>Start once and mouth your words in English. Live speaks as you go.</p></div><button class="outline" id="setup">Voice &amp; call setup</button></div>
+<body class="live-page">
+<svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-session" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M7 12h2l2-4 2 8 2-4h2"/></symbol>
+    <symbol id="i-rehearsal" viewBox="0 0 24 24"><path d="M19.5 10a7.5 7.5 0 1 0 .1 4M20 4v6h-6"/><path d="m10.5 9 4 3-4 3z"/></symbol>
+    <symbol id="i-cues" viewBox="0 0 24 24"><rect x="4" y="6" width="13" height="15" rx="2"/><path d="M8 3h10a2 2 0 0 1 2 2v12M8 14h1l1-3 1.5 6 1.5-3"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Z M12 6v14"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.9 2.1c-1.1.7-1.4 1.3-1.4 2.4m0 3h.01"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h4m4 0h8M4 17h8m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></symbol>
+    <symbol id="i-captions" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M6 11h5m3 0h4M6 15h3m3 0h6"/></symbol>
+    <symbol id="i-mode" viewBox="0 0 24 24"><path d="M3 12h3l2-6 4 12 3-9 2 3h4"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10 5-3v10l-5-3z"/></symbol>
+    <symbol id="i-video-off" viewBox="0 0 24 24"><path d="m3 3 18 18M10 6h4a2 2 0 0 1 2 2v2l5-3v10l-3-2M16 16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8c0-1 .5-1.6 1.3-1.9"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15h8"/></symbol>
+    <symbol id="i-transcript" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8m-8 4h6"/></symbol>
+    <symbol id="i-learn" viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5m4-2v6"/></symbol>
+    <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 5v5h5"/><path d="m11 9 4 3-4 3z"/></symbol>
+    <symbol id="i-audio" viewBox="0 0 24 24"><path d="m11 5-6 4H2.5v6H5l6 4zM15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 4.5 20 12 7.5 19.5z" fill="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M14 3h7v7m0-7-10 10"/></symbol>
+    <symbol id="i-learn-cue" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4zM8 10h2l1-2 2 4 1-2h2"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="14" rx="2.5"/><path d="M12 18v3m-4 0h8"/></symbol>
+    <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m14 5 5 5M4 20l5-1L20 8a2 2 0 0 0-5-5L4 14z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+    <symbol id="i-lines" viewBox="0 0 24 24"><path d="M5 7h14M5 12h10M5 17h12"/></symbol>
+  </defs>
+</svg>
+<header class="mast">
+  <a class="skip" href="#main">Skip to session</a>
+  <div class="rail-top">
+    <a class="brand" href="live.html" aria-label="Rentak home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Rentak</a>
+    <button id="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-menu"></use></svg>Menu</button>
+  </div>
+  <div class="rail-links" id="site-navigation">
+    <nav aria-label="Main">
+      <a aria-current="page" href="live.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-session"></use></svg>Live session</a>
+      <a href="sentence.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-rehearsal"></use></svg>Rehearsal</a>
+      <a href="index.html#teach"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cues"></use></svg>Word cues</a>
+      <a href="communication.html#book"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book"></use></svg>Phrasebook</a>
+    </nav>
+    <nav class="rail-bottom" aria-label="Help and account">
+      <a href="README.md"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-help"></use></svg>Setup guide</a>
+      <a data-account-link hidden href="onboarding.html?manage=1"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-user"></use></svg>My account</a>
+    </nav>
+  </div>
+</header>
+<main class="shell" id="main" tabindex="-1">
+  <div class="titlebar">
+    <div><h1>Live conversation</h1><p>Mouth your words in English to turn them into captions and speech.</p></div>
+    <div class="page-actions">
+      <button type="button" class="outline" id="setup"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sliders"></use></svg>Voice &amp; call setup</button>
+      <a class="tools-jump" href="#session-tools">Speech &amp; camera<svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></a>
+    </div>
+  </div>
 <noscript>Enable JavaScript to run the live reader.</noscript>
 <p id="replay-origin" class="notice" hidden>Source: muted local video</p>
 <div class="layout"><div class="left">
-<section class="stage" aria-labelledby="captions-title"><div class="stage-head"><h2 id="captions-title">Live captions</h2><span class="status" id="capture-state">Camera off</span></div>
-<div class="caption-area" tabindex="0" aria-label="Latest captions"><p id="caption" aria-live="polite">Ready when you are.</p><p id="draft" aria-live="off"></p></div>
-<div class="stage-foot"><span id="caption-kind">No words captured</span><div class="stage-tools"><button type="button" class="stage-link" id="repair-latest" aria-controls="word-repair" aria-expanded="false" hidden>Fix one word</button><button class="stage-link" id="review-latest" hidden>Review this reading</button><button class="stage-link" id="float" hidden>Float captions</button><button class="stage-link" id="audience">Room captions</button><button class="stage-link" id="call-audience">Open call tab</button></div></div></section>
+<section class="session-console" aria-labelledby="captions-title">
+  <div class="stage" data-idle>
+    <div class="stage-head">
+      <h2 id="captions-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-captions"></use></svg>Live captions</h2>
+      <span class="status" id="capture-state">Camera off</span>
+    </div>
+    <div class="caption-area" tabindex="0" aria-label="Latest captions">
+      <p id="caption" aria-live="polite">Ready when you are.</p><p id="draft" aria-live="off"></p>
+    </div>
+    <div class="stage-foot">
+      <span id="caption-kind">No words captured</span>
+      <div class="stage-tools">
+        <button type="button" class="stage-link" id="repair-latest" aria-controls="word-repair" aria-expanded="false" hidden>Fix one word</button>
+        <button class="stage-link" id="review-latest" hidden>Review this reading</button>
+        <button class="stage-link" id="float" hidden>Float captions</button>
+        <button class="stage-link" id="audience"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-monitor"></use></svg>Room captions</button>
+        <button class="stage-link" id="call-audience"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-external"></use></svg>Open call tab</button>
+      </div>
+    </div>
+  </div>
+  <div class="transport">
+    <div class="controls">
+      <button id="start" class="primary"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play"></use></svg>Start live session</button>
+      <button id="stop" class="stop" hidden>End session</button>
+      <button class="outline" id="flush" hidden>Finish phrase</button>
+      <button class="voice-toggle" id="voice-toggle" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-audio"></use></svg><span id="voice-mode">Enable voice</span></button>
+    </div>
+    <p id="session-status" class="notice" role="status">Lip reading runs on this computer. Your microphone stays off.</p>
+    <p id="live-voice-status" class="small" role="status" hidden></p>
+    <p id="output-progress" class="notice" role="status" hidden></p>
+  </div>
+</section>
 <section class="panel word-repair" id="word-repair" aria-labelledby="repair-title" hidden>
 <div class="panelhead"><h2 id="repair-title">Fix one word</h2><button type="button" class="text" id="repair-close">Cancel repair</button></div>
 <p class="label" id="repair-choose">Choose the word to change</p>
@@ -27,13 +114,9 @@
 <div class="buttons"><button type="button" class="primary" id="repair-show" disabled>Show corrected caption</button><button type="button" class="outline" id="repair-speak" disabled>Show &amp; speak correction</button></div></div>
 <p class="small" id="repair-status" role="status"></p></section>
 <p class="notice" id="repair-notice" role="status" hidden></p>
-<div class="controls"><button id="start" class="primary">Start live session</button><button id="stop" class="stop" hidden>End session</button><button class="outline" id="flush" hidden>Finish phrase</button>
-<button class="voice-toggle" id="voice-toggle" aria-pressed="false"><span class="voice-symbol" aria-hidden="true">◖</span><span id="voice-mode">Enable voice</span></button></div>
-<p id="live-voice-status" class="small" role="status" hidden></p>
-<p id="session-status" class="notice" role="status">Your microphone stays off. The visual reader runs on this computer.</p>
-<p id="output-progress" class="notice" role="status" hidden></p>
-<p class="small"><a href="index.html#quick">Use a quick word cue</a> to teach and recognise a greeting with the webcam. No model download.</p>
-<details id="typed-reply" class="panel typed-reply"><summary>Type a reply</summary>
+<div class="reply-tools">
+<details id="typed-reply" class="panel typed-reply">
+  <summary><span class="tool-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard"></use></svg></span>Type a reply <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg></summary>
 <label for="typed-words" class="label">Your words</label>
 <textarea id="typed-words" rows="2" maxlength="500" aria-describedby="typed-status"></textarea>
 <div class="buttons"><button type="button" class="outline" id="typed-show" disabled>Show caption</button>
@@ -41,60 +124,133 @@
 <button type="button" class="stop" id="typed-stop" hidden>Stop reply</button>
 <button type="button" class="text" id="typed-new" hidden>New reply</button></div>
 <p class="small" role="status" id="typed-status">Your draft is private until you show or speak it.</p></details>
-<section class="panel history" aria-labelledby="history-title"><div class="panelhead"><h2 id="history-title">Session transcript</h2><span id="phrase-count">0 phrases</span></div>
-<p class="small" id="history-empty">Finished phrases appear here. You can correct one while the next is being read.</p><ol id="history"></ol></section>
-</div><aside>
-<section class="panel signal"><div class="panelhead"><h2>Camera &amp; signal</h2><span id="video-state">Off</span></div>
-<label for="camera-input">Camera</label>
-<select id="camera-input"><option value="">Automatic</option></select>
-<button id="camera-test" class="text" type="button">Test camera</button>
-<p id="camera-result" class="small" role="status"></p>
-<div class="monitor"><video id="cam" muted playsinline aria-label="Your webcam preview"></video><div id="cam-empty"><span class="frame-corners" aria-hidden="true"></span><span>Face the camera</span></div><span id="face-label" hidden>Acquiring face</span></div>
-<div class="trace-head"><span>Mouth movement</span><strong id="motion-val">—</strong></div><canvas id="trace" width="360" height="48" aria-label="Recent mouth movement over time"></canvas>
-<dl class="metrics"><div><dt>Camera rate</dt><dd id="fps">—</dd></div><div><dt>Face tracked</dt><dd id="tracked">—</dd></div><div><dt>First private caption</dt><dd id="first-caption">—</dd></div><div><dt>Phrase-end delay</dt><dd id="delay">—</dd></div><div><dt>Voice delay</dt><dd id="voice-delay">—</dd></div></dl>
-<details class="small"><summary>Reader timing</summary>
-<button class="text" type="button" id="warm-reader">Prepare reader without camera</button>
-<p class="small" id="warm-status" role="status"></p>
-<dl class="metrics"><div><dt>Start to ready</dt><dd id="ready-time">—</dd></div><div><dt>Last inference</dt><dd id="model-time">—</dd></div>
-<div><dt>Movement to first voice</dt><dd id="first-voice">—</dd></div>
-<div><dt>Waiting in queue</dt><dd id="queue-time">—</dd></div><div><dt>Runtime</dt><dd id="reader-runtime">—</dd></div></dl></details>
-<p id="capture-gap" class="small error" hidden></p>
-<details class="small"><summary>About the measurements</summary><p>First private caption measures the time from detected mouth movement to the first words on your screen. These words can change as you continue. Phrase-end delay measures from the last movement to the finished reading. Voice delay measures from the end of the captured interval to audio playback on this device.</p></details></section>
-<section class="panel"><div class="panelhead"><h2>Speech timing</h2></div>
-<label for="phrase-pause">Pause before finishing a phrase</label>
-<select id="phrase-pause"><option value="0.75">0.75 seconds</option><option value="1.2" selected>1.2 seconds (default)</option><option value="1.5">1.5 seconds</option><option value="3">3 seconds</option></select>
-<p class="small">Rest your mouth to finish a sentence. Choose a longer pause if you need more time between words. <strong>Finish phrase</strong> ends it immediately.</p>
-<label class="check"><input id="fast-preview" type="checkbox">Show tentative words immediately on my screen</label>
-<label for="predictive-enabled">Speech timing</label><select id="predictive-enabled"><option value="continuous">Continuous speech</option><option value="final">Finished phrases with review</option><option value="manual">Confirm each phrase</option><option value="incremental">Stable words with review</option><option value="predictive">Predictive speech with review (experimental)</option></select>
-<label class="check"><input id="predictive-phrasebook" type="checkbox">Use my saved English phrases for private next-word suggestions</label>
-<p class="small">Live speaks as you mouth the phrase. It can anticipate a connecting word and waits for you to mouth a name. Choose Fix one word to correct a reading.</p>
-<p id="predictive-preview" class="readout" aria-live="polite"></p><p id="predictive-status" role="status" class="small"></p></section>
-<section class="panel"><div class="panelhead"><h2>Personal learning</h2><span id="training-state">Off</span></div>
-<label class="check"><input id="learn-opt" type="checkbox">Use my confirmed examples</label>
-<p class="small">Choose <strong>Correct or teach</strong> on a phrase to save how you mouthed it. Two similar examples of the same phrase can unlock a personal suggestion.</p>
-<p id="training-count" class="readout">0 examples · 0 phrases</p><button class="text" id="manage">Manage examples</button></section>
-<details class="panel replay-tools"><summary>Replay and measure a turn</summary>
-<p class="small">Play a local clip through Live at its recorded speed. Only video frames reach the reader.</p>
-<label class="file-label">Choose muted clip<input id="replay-file" type="file" accept="video/mp4,video/webm,video/*"></label>
-<button class="text" type="button" id="use-camera" disabled>Use webcam</button>
-<p id="replay-status" class="small" role="status"></p>
-<label for="trial-method">Input for listener trial</label>
-<select id="trial-method"><option value="current">Current webcam or replay</option><option value="typing">Typing</option><option value="phrasebook">Saved phrase</option></select>
-<label for="trial-setup">Model warm-up</label>
-<select id="trial-setup"><option value="unspecified">Unspecified</option><option value="cold">Cold start</option><option value="warm">Already warmed up</option></select>
-<p><button class="outline" type="button" id="trial-start">Start listener trial</button>
-<button class="stop" type="button" id="trial-stop" hidden>Stop listener timer</button></p>
-<div id="trial-observation" hidden><label for="trial-outcome">Listener outcome</label>
-<select id="trial-outcome"><option value="independent">Understood independently</option><option value="assisted">Understood with help</option><option value="incorrect">Wrong meaning</option><option value="abandoned">Abandoned</option></select>
-<label for="trial-repairs">Number of repairs</label><input id="trial-repairs" type="number" min="0" step="1" value="0">
-<button class="outline" type="button" id="trial-finish">Record outcome</button></div>
-<p id="trial-status" class="small" role="status"></p>
-<ul id="trial-totals" class="small" aria-label="Listener trial results"></ul>
-<button class="text" type="button" id="export-trace" disabled>Export turn timing</button></details>
-</aside></div><div class="foot"><a href="README.md">Setup guide</a><a href="communication.html#clinic">Clinic setup</a><a href="wearable.html">Wearable study</a><a href="sentence.html">Practise a single sentence</a></div></main>
-<section id="projector" role="dialog" aria-modal="true" aria-label="Audience view" hidden><div class="aud-top"><span class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Rentak</span><button id="back" class="stage-link">Return to controls</button></div><div class="aud-content"><p id="aud-final" aria-live="polite">Waiting for captions.</p><p id="aud-draft"></p></div><div class="aud-bottom"><span id="aud-status">Camera off</span><button id="full" class="stage-link">Full screen</button></div></section>
-<dialog id="settings"><form method="dialog"><button aria-label="Close setup" class="close">×</button></form><h2>Voice &amp; call setup</h2>
-<div class="modalpart"><h3>Your voice</h3><label for="voice-provider">Voice source</label>
+<a class="quick-cue" href="index.html#quick"><span class="tool-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-learn-cue"></use></svg></span>Use a quick word cue <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow"></use></svg></a>
+</div>
+<section class="panel history" aria-labelledby="history-title">
+  <div class="panelhead"><h2 id="history-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-transcript"></use></svg>Session transcript</h2><span id="phrase-count">0 phrases</span></div>
+  <div id="history-empty" class="history-empty"><span class="empty-transcript"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lines"></use></svg></span><p>Your finished phrases will appear here.</p></div>
+  <ol id="history"></ol>
+</section>
+</div><aside class="live-tools" id="session-tools" tabindex="-1" aria-label="Session tools">
+<section class="panel speech-settings" aria-labelledby="speech-mode-title">
+  <h2 id="speech-mode-title" class="tool-title"><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg>Speech mode</h2>
+  <fieldset class="speech-modes" aria-labelledby="speech-mode-title">
+    <label class="speech-choice" for="speech-mode-continuous">
+      <input type="radio" name="speech-mode" id="speech-mode-continuous" value="continuous" checked
+        aria-labelledby="continuous-label" aria-describedby="continuous-description">
+      <span><strong id="continuous-label">Continuous speech</strong>
+        <span id="continuous-description">Speaks as you mouth the words and finishes the phrase when you pause.</span></span>
+    </label>
+    <label class="speech-choice" for="speech-mode-predictive">
+      <input type="radio" name="speech-mode" id="speech-mode-predictive" value="predictive"
+        aria-labelledby="predictive-label" aria-describedby="predictive-description">
+      <span><strong id="predictive-label">Predictive speech</strong>
+        <span id="predictive-description">Can speak a likely next word early. Uncertain phrases wait for your review.</span></span>
+    </label>
+  </fieldset>
+  <p id="predictive-preview" class="readout" aria-live="polite"></p>
+  <p id="predictive-status" class="small" role="status"></p>
+  <div class="speech-pause">
+    <label for="phrase-pause">End-of-phrase pause</label>
+    <select id="phrase-pause" aria-describedby="phrase-pause-help">
+      <option value="0.75" selected>0.75 seconds</option><option value="1.2">1.2 seconds</option>
+      <option value="1.5">1.5 seconds</option><option value="3">3 seconds</option>
+    </select>
+    <p id="phrase-pause-help" class="small">Rest your mouth for this long to finish a phrase.</p>
+  </div>
+</section>
+<section class="panel signal" aria-labelledby="camera-title">
+  <div class="panelhead">
+    <h2 id="camera-title" class="tool-title"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>Camera &amp; signal</h2>
+    <span class="tool-status" id="video-state">Off</span>
+  </div>
+  <div class="monitor">
+    <video id="cam" muted playsinline aria-label="Your webcam preview"></video>
+    <div id="cam-empty"><svg class="icon" aria-hidden="true"><use href="#i-video-off"/></svg><span>Camera preview</span></div>
+    <span id="face-label" hidden>Acquiring face</span>
+  </div>
+  <div class="trace-head"><span>Mouth movement</span><strong id="motion-val">—</strong></div>
+  <canvas id="trace" width="360" height="48" aria-label="Recent mouth movement over time"></canvas>
+  <label class="tool-label" for="camera-input">Camera</label>
+  <div class="camera-source"><select id="camera-input"><option value="">Automatic</option></select>
+    <button id="camera-test" class="outline" type="button">Test camera</button></div>
+  <p id="camera-result" class="small" role="status"></p>
+  <div data-laptop-camera hidden></div>
+  <p id="capture-gap" class="small error" hidden></p>
+  <details class="tool-detail small"><summary>Reader timing<svg class="icon tool-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+    <button class="text" type="button" id="warm-reader">Prepare reader without camera</button>
+    <p class="small" id="warm-status" role="status"></p>
+    <dl class="metrics">
+      <div><dt>Camera rate</dt><dd id="fps">—</dd></div>
+      <div><dt>Face tracked</dt><dd id="tracked">—</dd></div>
+      <div><dt>Start to ready</dt><dd id="ready-time">—</dd></div>
+      <div><dt>First private caption</dt><dd id="first-caption">—</dd></div>
+      <div><dt>Phrase-end delay</dt><dd id="delay">—</dd></div>
+      <div><dt>Voice delay</dt><dd id="voice-delay">—</dd></div>
+      <div><dt>Movement to first voice</dt><dd id="first-voice">—</dd></div>
+      <div><dt>Last inference</dt><dd id="model-time">—</dd></div>
+      <div><dt>Waiting in queue</dt><dd id="queue-time">—</dd></div>
+      <div><dt>Runtime</dt><dd id="reader-runtime">—</dd></div>
+    </dl>
+    <details class="measurement-help"><summary>About the measurements</summary>
+      <p>First private caption measures the time from mouth movement to the first words on your screen. These words can change as you continue. Phrase-end delay runs from the last movement to the finished reading. Voice delay runs from the end of the captured interval to audio playback on this device.</p>
+    </details>
+  </details>
+</section>
+<section class="panel learning-tools" aria-labelledby="learning-title">
+  <div class="panelhead">
+    <h2 id="learning-title" class="tool-title"><svg class="icon" aria-hidden="true"><use href="#i-learn"/></svg>Personal learning</h2>
+    <span class="tool-status" id="training-state">Off</span>
+  </div>
+  <label class="check"><input id="learn-opt" type="checkbox" aria-describedby="learning-help">Use my confirmed examples</label>
+  <p class="small" id="learning-help">Choose <strong>Correct or teach</strong> to save a phrase. Two matching takes help Live recognize it again.</p>
+  <div class="learning-actions"><p id="training-count" class="readout">0 examples · 0 phrases</p><button class="text" id="manage">Manage examples</button></div>
+</section>
+<details class="panel replay-tools">
+  <summary class="tool-title"><svg class="icon" aria-hidden="true"><use href="#i-replay"/></svg>Replay and measure a turn<svg class="icon tool-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+  <div class="replay-content">
+    <p class="small">Play a muted local clip through Live at its recorded speed.</p>
+    <div class="replay-actions"><label class="file-label">Choose muted clip<input id="replay-file" type="file" accept="video/mp4,video/webm,video/*"></label>
+      <button class="text" type="button" id="use-camera" disabled>Use webcam</button></div>
+    <p id="replay-status" class="small" role="status"></p>
+    <div class="trial-settings">
+      <label class="tool-label" for="trial-method">Input for listener trial</label>
+      <select id="trial-method"><option value="current">Current webcam or replay</option><option value="typing">Typing</option><option value="phrasebook">Saved phrase</option></select>
+      <label class="tool-label" for="trial-setup">Model warm-up</label>
+      <select id="trial-setup"><option value="unspecified">Unspecified</option><option value="cold">Cold start</option><option value="warm">Already warmed up</option></select>
+      <div class="replay-actions"><button class="outline" type="button" id="trial-start">Start listener trial</button>
+        <button class="stop" type="button" id="trial-stop" hidden>Stop listener timer</button></div>
+      <div id="trial-observation" hidden>
+        <label class="tool-label" for="trial-outcome">Listener outcome</label>
+        <select id="trial-outcome"><option value="independent">Understood independently</option><option value="assisted">Understood with help</option><option value="incorrect">Wrong meaning</option><option value="abandoned">Abandoned</option></select>
+        <label class="tool-label" for="trial-repairs">Number of repairs</label><input id="trial-repairs" type="number" min="0" step="1" value="0">
+        <button class="outline" type="button" id="trial-finish">Record outcome</button>
+      </div>
+    </div>
+    <p id="trial-status" class="small" role="status"></p>
+    <ul id="trial-totals" class="small" aria-label="Listener trial results"></ul>
+    <button class="text" type="button" id="export-trace" disabled>Export turn timing</button>
+  </div>
+</details>
+</aside></div>
+<footer class="foot"><a href="communication.html#clinic">Clinic setup</a><a href="wearable.html">Wearable study</a><a href="sentence.html">Practise a single sentence</a></footer>
+</main>
+<section id="projector" role="dialog" aria-modal="true" aria-label="Audience view" hidden>
+  <div class="aud-top">
+    <span class="room-brand"><span class="room-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Rentak</span>
+    <button id="back" class="room-action">Return to controls</button>
+  </div>
+  <div class="aud-content"><p id="aud-final" aria-live="polite">Waiting for captions.</p><p id="aud-draft"></p></div>
+  <div class="aud-bottom"><span id="aud-status">Camera off</span><button id="full" class="room-action"><svg class="icon" aria-hidden="true"><use href="#i-maximize"></use></svg>Full screen</button></div>
+</section>
+<dialog id="settings" class="live-dialog" aria-labelledby="settings-title">
+<header class="dialog-header">
+  <span class="dialog-symbol" aria-hidden="true"><svg class="icon"><use href="#i-sliders"></use></svg></span>
+  <h2 id="settings-title">Voice &amp; call setup</h2>
+  <form method="dialog"><button aria-label="Close setup" class="close">×</button></form>
+</header>
+<div class="dialog-body">
+<div class="setup-columns"><section class="setup-section" aria-labelledby="voice-source-title"><h3 id="voice-source-title">Your voice</h3><label for="voice-provider">Voice source</label>
 <select id="voice-provider"><option value="local">Personal voice · on this device</option><option value="device">Installed device voice</option><option value="cloud">ElevenLabs · online</option><option value="captions">Captions only</option></select>
 <div id="local-settings"><p>Choose 5–10 seconds of clear speech from yourself or someone who agreed. An older voice note works. The first personal-voice download is about 1.5 GB.</p>
 <label class="check"><input type="checkbox" id="voice-consent"> I have permission to use this voice.</label>
@@ -110,17 +266,34 @@
 <div class="buttons"><button id="create-clone" class="outline" disabled>Create cloud voice</button><button id="refresh-cloud" class="text">Check status</button><button id="delete-clone" class="text" hidden>Delete cloud clone</button><button id="cloud-disconnect" class="text">Disconnect cloud voice</button></div>
 <p id="verify-cloud" class="small" hidden>Complete verification in <a href="https://elevenlabs.io/app/voice-lab" target="_blank" rel="noopener">your ElevenLabs account</a>, then check status.</p></div>
 <div class="buttons"><button class="primary" id="enable" disabled>Enable automatic voice</button><button class="outline" id="test-voice" disabled>Preview on this device</button></div>
-<p id="voice-note" class="small" role="status">Audio plays after a phrase is committed. Drafts can change while you mouth the next words.</p></div>
-<div class="modalpart"><h3>Where audio goes</h3>
-<div class="buttons"><button id="call-route" class="outline">Open call tab</button><button id="room-route" class="text" hidden>Return audio to this device</button></div><label for="sink">Audio output</label><select id="sink"><option value="">System default</option></select>
+<p id="voice-note" class="small" role="status">Audio plays after a phrase is committed. Drafts can change while you mouth the next words.</p></section>
+<section class="setup-section" aria-labelledby="audio-output-title"><h3 id="audio-output-title">Where audio goes</h3>
+<label for="sink">Audio output</label><select id="sink"><option value="">System default</option></select>
 <div class="buttons"><button id="pick-output" class="text">Choose another device</button><button id="tone" class="text">Play test tone</button></div>
+<div class="buttons"><button id="call-route" class="outline">Open call tab</button><button id="room-route" class="text" hidden>Return audio to this device</button></div>
 <p id="route-note" class="small" role="status">Test the output before joining a meeting.</p>
-<details open><summary>Call or presentation</summary><p><strong>Room or projector.</strong> Play through the room speakers and open Audience view for large captions.</p><p><strong>Meet or Zoom in Chrome.</strong> Open the call tab, enable audio there, then share only the Audience tab and enable “Also share tab audio”. Keep this control tab visible and ask the other caller to repeat a detail.</p><p><strong>When presenting other slides.</strong> On Windows with VB-CABLE installed, choose CABLE Input here and CABLE Output as the meeting microphone. Keep meeting playback on your headphones.</p><p>If the call is using the webcam exclusively, give this app access to it. Keep the app visible beside your call if the browser suspends background video.</p><p class="links"><a href="https://support.google.com/meet/answer/9308856" target="_blank" rel="noopener">Meet instructions</a><a href="https://support.zoom.com/hc/en/article?id=zm_kb&amp;sysparm_article=KB0060596" target="_blank" rel="noopener">Zoom instructions</a><a href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-CABLE</a></p></details></div></dialog>
-<dialog id="edit"><form method="dialog"><button aria-label="Close correction" class="close">×</button></form><h2>Correct or teach</h2><label class="label">Reader’s original words</label><p id="raw-words"></p><p id="personal-choice" class="small" hidden></p>
+</section></div>
+<details class="call-guidance" open><summary>Call or presentation</summary>
+<dl><dt>Room or projector</dt><dd>Play through the room speakers and open Audience view for large captions.</dd>
+<dt>Meet or Zoom in Chrome</dt><dd>Open the call tab, enable audio there, then share only the Audience tab and enable “Also share tab audio”. Keep this control tab visible and ask the other caller to repeat a detail.</dd>
+<dt>When presenting other slides</dt><dd>On Windows with VB-CABLE installed, choose CABLE Input here and CABLE Output as the meeting microphone. Keep meeting playback on your headphones.</dd></dl>
+<p>If the call is using the webcam exclusively, give this app access to it. Keep the app visible beside your call if the browser suspends background video.</p>
+<p class="links"><a href="https://support.google.com/meet/answer/9308856" target="_blank" rel="noopener">Meet instructions</a><a href="https://support.zoom.com/hc/en/article?id=zm_kb&amp;sysparm_article=KB0060596" target="_blank" rel="noopener">Zoom instructions</a><a href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-CABLE</a></p></details>
+</div></dialog>
+<dialog id="edit" class="live-dialog" aria-labelledby="edit-title">
+<header class="dialog-header"><span class="dialog-symbol" aria-hidden="true"><svg class="icon"><use href="#i-edit"></use></svg></span><h2 id="edit-title">Correct or teach</h2>
+<form method="dialog"><button aria-label="Close correction" class="close">×</button></form></header>
+<div class="dialog-body">
+<div class="original-reading"><span class="label">Reader’s original words</span><p id="raw-words"></p><p id="personal-choice" class="small" hidden></p></div>
 <label for="revision">What you meant</label><textarea id="revision" rows="3" maxlength="350"></textarea>
 <div id="alternative-actions" class="buttons" aria-label="Possible word changes" hidden></div>
 <label class="check"><input type="checkbox" id="save-example"> Teach this confirmed phrase to my personal model</label><p id="edit-info" class="small"></p>
-<div class="buttons"><button id="apply" class="primary">Confirm phrase</button><button id="say-edit" class="outline">Confirm &amp; speak</button></div><p id="edit-note" class="small" role="status"></p></dialog>
-<dialog id="examples"><form method="dialog"><button class="close" aria-label="Close examples">×</button></form><h2>My confirmed examples</h2><p>Each saved example pairs your chosen text with a compact mouth-movement pattern. Removing it immediately updates your personal model.</p><ol id="stored"></ol><button class="outline" id="erase">Remove all examples</button><p class="small" id="examples-note" role="status"></p></dialog>
+<div class="buttons dialog-actions"><button id="apply" class="primary">Confirm phrase</button><button id="say-edit" class="outline">Confirm &amp; speak</button></div><p id="edit-note" class="small" role="status"></p>
+</div></dialog>
+<dialog id="examples" class="live-dialog" aria-labelledby="examples-title">
+<header class="dialog-header"><span class="dialog-symbol" aria-hidden="true"><svg class="icon"><use href="#i-learn"></use></svg></span><h2 id="examples-title">My confirmed examples</h2>
+<form method="dialog"><button class="close" aria-label="Close examples">×</button></form></header>
+<div class="dialog-body"><p>Each saved example pairs your chosen text with a compact mouth-movement pattern. Removing it immediately updates your personal model.</p><ol id="stored"></ol>
+<p class="small" id="examples-note" role="status"></p><button class="outline" id="erase">Remove all examples</button></div></dialog>
 </body></html>
 

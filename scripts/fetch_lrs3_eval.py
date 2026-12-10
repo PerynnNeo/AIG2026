@@ -25,8 +25,8 @@ def byte_range(start, stop):
 
 
 def fetch(count, output, offset=0):
-    if not 1 <= count <= 50 or offset < 0 or offset+count>100:
-        raise ValueError("Choose 1 to 50 consecutive rows within the first 100.")
+    if not 1 <= count <= 72 or offset < 0 or offset+count>120:
+        raise ValueError("Choose 1 to 72 consecutive rows within the first 120.")
     through = offset+count
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output) as tmp:
@@ -60,7 +60,7 @@ def fetch(count, output, offset=0):
         start, length = portions["video"]
         fetched = 0
         clips = None
-        while fetched < min(length, 64*1024*1024):
+        while fetched < min(length, 128*1024*1024):
             target = min(length, fetched + 8*1024*1024)
             with shard.open("r+b") as f:
                 f.seek(start+fetched); f.write(byte_range(start+fetched,start+target-1))

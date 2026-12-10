@@ -7,24 +7,47 @@ import {bindWordRepair, wordSpans} from "./live-word-repair.js";
 import {createRepairCapture} from "./live-repair-capture.js";
 
 import {createPredictivePlayback} from "./live-predictive-playback.js";
-import {makePredictor, predictNext, previewWords, savedEnglishPhrases} from "./live-prediction.js";
+import {makePredictor, predictNext, previewWords} from "./live-prediction.js";
 import {loadConversationCorpus} from "./conversation-corpus.js";
 import {finalNeedsReview,shortReplyReview,finalCaptionDisposition} from "./live-final-review.js";
 
 const el=id=>document.getElementById(id);
+const menuToggle=el("nav-toggle");
+const navigation=el("site-navigation");
+const narrowScreen=window.matchMedia("(max-width: 760px)");
+function closeNavigation(returnFocus=false){
+  if(menuToggle.getAttribute("aria-expanded")!=="true")return;
+  menuToggle.setAttribute("aria-expanded","false");
+  if(returnFocus)menuToggle.focus();
+}
+menuToggle.addEventListener("click",()=>{
+  menuToggle.setAttribute("aria-expanded",String(menuToggle.getAttribute("aria-expanded")!=="true"));
+});
+navigation.addEventListener("click",event=>{if(event.target.closest("a"))closeNavigation();});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&menuToggle.getAttribute("aria-expanded")==="true"){
+    event.preventDefault();closeNavigation(true);
+  }
+});
+document.addEventListener("click",event=>{
+  if(!event.target.closest(".mast"))closeNavigation();
+});
+narrowScreen.addEventListener("change",()=>{
+  closeNavigation();
+  if(narrowScreen.matches&&navigation.contains(document.activeElement))menuToggle.focus();
+});
 const cameraInput=bindLiveCamera();
-const mode=()=>el("predictive-enabled")?.value || "continuous";
+const mode=()=>el("speech-mode-predictive").checked ? "predictive" : "continuous";
 const traceEvent=(name,detail)=>window.dispatchEvent(new CustomEvent("rentak:"+name,{detail:{...detail,atMs:performance.now()}}));
 function showPrediction(preview="",status="") {
-  if(el("predictive-preview"))el("predictive-preview").textContent=preview;
-  if(el("predictive-status"))el("predictive-status").textContent=status;
+  if(el("predictive-preview").textContent!==preview)el("predictive-preview").textContent=preview;
+  if(el("predictive-status").textContent!==status)el("predictive-status").textContent=status;
 }
 let predictive;
 let predictWords=predictNext;
 let availableCorpus=null, sessionCorpus=null;
 const account=globalThis.rentakAccount;
 const storageKey=globalThis.rentakStorageKey||((key)=>key);
-const phrasebookKey=storageKey("silent-speech.wireframe.personal.v1");
 function warmConversationCorpus() {
   if (availableCorpus) return;
   loadConversationCorpus().then(corpus => {
@@ -40,17 +63,7 @@ function refreshPredictor(){
   if(mode()==="continuous")predictive?.limitMovement(false);
   else predictive?.pause();
   showPrediction();
-  if(!el("predictive-phrasebook")?.checked)return;
-  try {
-    if(sessionStorage.getItem(storageKey("silent-speech.wireframe.loan.v1"))==="true")return;
-    const profile=JSON.parse(localStorage.getItem(phrasebookKey));
-    predictWords=makePredictor(undefined,savedEnglishPhrases(profile),sessionCorpus);
-  } catch { /* The public language model still works when storage is unavailable. */ }
 }
-el("predictive-phrasebook")?.addEventListener("change",refreshPredictor);
-window.addEventListener("storage",e=>{
-  if((e.key===phrasebookKey||e.key===null)&&el("predictive-phrasebook")?.checked)refreshPredictor();
-});
 const prefKey=storageKey("silent-speech.live.learn.v1");
 const calibrationChangedKey=storageKey("silent-speech.live.calibration-change.v1");
 const localExamplesKey=storageKey("silent-speech.live.examples.v1");
@@ -76,7 +89,6 @@ const units=ms=>Number.isFinite(ms)?(ms/1000).toFixed(ms>=1000?1:2)+" s":"—";
 const span=(t,n=1)=>Number.isFinite(t)?t.toFixed(n):"—";
 let reader=null,run=0,phase="idle",closing=false,latest=null,editId=null,voiceSetup,draftId=null;
 let mainText="",draftText="",latestPublic="",notes="",lastVoiceMessage="";
-let lastExplicitCaption="";
 let lastTraceTime=0,traceValues=[],errorAt=0,clearing=false,floating=null;
 let typedRecord=null;
 let wordRepair;
@@ -102,7 +114,8 @@ function markFirstCaption(ev){
 function showRuntime(info){
   if(!Number.isInteger(info?.threads))return;
   const name=info.backend==="native"?"Native · "+(info.provider||"ONNX Runtime"):"WASM";
-  el("reader-runtime").textContent=name+" · "+info.threads+" thread"+(info.threads===1?"":"s")+(info.fallback?" (fallback)":"");
+  el("reader-runtime").textContent=name+" · "+info.threads+" thread"+(info.threads===1?"":"s")+
+    (info.attention?" · Attention decoder available":"")+(info.fallback?" (fallback)":"");
 }
 el("warm-reader").onclick=async()=>{
   if(warming){warming.abort();return;}
@@ -126,6 +139,7 @@ function notice(text,error=false){
 }
 function showCaption(){
   wordRepair?.refresh();
+  document.querySelector(".stage").toggleAttribute("data-idle",phase==="idle" && !mainText && !draftText && !latestPublic);
   el("review-latest").hidden=!latest?.held;
   const prompt=phase==="loading"?"Preparing the reader. Wait before mouthing."
     :phase==="ready"||phase==="running"?"Mouth your reply.":phase==="idle"?"Ready when you are.":"";
@@ -281,7 +295,7 @@ const output=createLiveOutput({
     if(predictive?.start(e.id))return;
     const r=records.get(e.id);if(!r)return;
     r.startedText=e.meta?.coveredText??e.text;
-    if(r.source==="typed"||r.confirmed){latestPublic=r.text;lastExplicitCaption=r.text;showCaption();}
+    if(r.source==="typed"||r.confirmed){latestPublic=r.text;showCaption();}
     r.audio="Playing";r.delay=e.endToAudioMs;if(!e.meta?.replay&&r.source!=="typed")el("voice-delay").textContent=units(e.endToAudioMs);updateCard(r);
   },
   onSpoken:e=>{
@@ -309,23 +323,13 @@ predictive=createPredictivePlayback({output,predict:words=>predictWords(words),
     if(event.kind==="audio-skipped")setAudioStatus("Voice fell behind. The phrase is in your transcript.");
   }
 });
-el("predictive-enabled")?.addEventListener("change",()=>{
+document.querySelector(".speech-modes").addEventListener("change",()=>{
   predictive.pause();
-  if(mode()==="manual"){
-    const state=output.getState();
-    for(const id of new Set([...state.pendingIds,state.generatingId,state.playingId])){
-      if(!id)continue;
-      const record=records.get(id);
-      if(!record||(!record.confirmed&&record.source!=="typed"))output.cancel(id);
-    }
-    for(const record of records.values()){
-      if(record.source==="typed"||record.confirmed)continue;
-      record.held=true;record.why="Awaiting your confirmation";updateCard(record);
-    }
-    latestPublic=lastExplicitCaption;showCaption();
+  if(draftId!==null){
+    draftText=(openTurns.get(draftId)||[]).map(part=>part.text).join(" ");
+    showCaption();
   }
-  showPrediction("",mode()==="manual"?"Each new phrase stays private until you confirm or speak it.":
-    mode()==="predictive"?"Experimental early speech. Enable voice to hear it.":"");
+  showPrediction();
 });
 voiceSetup=bindVoiceSetup(output,{onMute:()=>predictive.pause()});
 function canMouthWord(){
@@ -356,7 +360,7 @@ function playRecord(r,replay=false,spokenText=r.text){
   const releaseKind = replay?"replay":r.source==="typed"?"typed":r.confirmed?"confirmed":"final";
   const revision=r.revision;
   if(output.enqueue(r.id,spokenText,{endedAt:r.endedAt,replay,phraseId:r.phraseId,jobId:r.id,revision:r.revision,releaseKind,coveredText:r.text,
-    valid:()=>!r.held&&r.revision===revision&&(r.source==="typed"||r.confirmed||mode()!=="manual")})){r.audio="Queued";return true;}
+    valid:()=>!r.held&&r.revision===revision})){r.audio="Queued";return true;}
   r.audio="Waiting for manual playback";return false;
 }
 function createCard(r){
@@ -442,9 +446,9 @@ function finishPhrase(ev,blankMatch=null){
   const weak=weakWords(ev.words)||Boolean(ev.boundaryUncertain)||uncertain||Boolean(shortReason)||stale;
   const segment={id:uid(),phraseId:ev.phraseId,revision:ev.revision,raw,visual,text:conflict?match.text:visual,
     alternatives,alternateTexts:disposition.alternatives,wordChanges:ev.finalReview?.conflicts||[],match,signature:ev.signature,words:disposition.words||[],start:ev.start,end:ev.end,
-    coverage:ev.coverage,cropWidth:ev.minSourceCropWidthPx,inferenceMs:ev.inferenceMs,endedAt:ev.endedAt,held:closing||policy==="manual"||conflict||weak,confirmed:false,taught:false,
+    coverage:ev.coverage,cropWidth:ev.minSourceCropWidthPx,inferenceMs:ev.inferenceMs,endedAt:ev.endedAt,held:closing||conflict||weak,confirmed:false,taught:false,
     blankReading:!!blankMatch,why:blankMatch?"Personal suggestion · no visual words · confirm":stale?"Delayed reading · confirm before sharing":conflict?"Personal suggestion · confirm":ev.reviewCandidate?"Private visual suggestion · confirm":shortReason||(
-      uncertain?(alternatives.length?"Competing words · confirm":"Alternatives unavailable · confirm"):policy==="manual"||closing?"Awaiting your confirmation":ev.boundaryUncertain?"Window boundary · review":weak?"Weak visual evidence · review":match?"Personal examples agree":"Committed"),audio:""};
+      uncertain?(alternatives.length?"Competing words · confirm":"Alternatives unavailable · confirm"):closing?"Awaiting your confirmation":ev.boundaryUncertain?"Window boundary · review":weak?"Weak visual evidence · review":match?"Personal examples agree":"Committed"),audio:""};
   if(continuous){
     segment.held=closing;
     segment.autoReleased=!closing;
@@ -462,7 +466,7 @@ function finishPhrase(ev,blankMatch=null){
   if(ev.continues){
     openTurns.set(ev.phraseId,parts);
     draftId=ev.phraseId;draftText=parts.map(p=>p.text).join(" ");
-    if((continuous||["incremental","predictive"].includes(policy))&&!output.getState().enabled&&!parts.some(p=>p.held))latestPublic=draftText;
+    if(!output.getState().enabled&&!parts.some(p=>p.held))latestPublic=draftText;
     el("caption-kind").textContent="Reading the rest of the phrase";showCaption();
     traceEvent("reading",{kind:"continuation",phraseId:ev.phraseId,revision:ev.revision,wordCount:ev.words.length,policy});
     return;
@@ -557,7 +561,7 @@ function sendTyped(speak){
   typedRecord=r;
   if(!existing){records.set(id,r);order.push(id);appendTranscriptCard(r);}
   latest=r;mainText=text;
-  if(!speak){latestPublic=text;lastExplicitCaption=text;}
+  if(!speak)latestPublic=text;
   el("caption-kind").textContent="Typed reply";showCaption();updateCard(r);
   el("typed-status").textContent=speak?"Reply queued for speech.":"Caption shown.";
   traceEvent("reading",{kind:"typed",phraseId:id,revision:r.revision,availableAtMs:performance.now(),
@@ -685,7 +689,7 @@ function confirmReading(r,text,{speak=false,teach=false,index}){
   const queued=spokenText && playRecord(r,false,spokenText);
   if(spokenText&&!queued)setAudioStatus("Caption updated. Use Speak in the transcript to retry audio.");
   else if(speak&&!spokenText)setAudioStatus("Caption updated. These words already started playing.");
-  latestPublic=text;lastExplicitCaption=text;
+  latestPublic=text;
   if(r===latest){mainText=text;el("caption-kind").textContent="Confirmed by you";}
   showCaption();
   traceEvent("decision",{kind:"manual-release",phraseId:r.phraseId,revision:r.revision,releaseKind:"confirmed",
@@ -764,7 +768,18 @@ if(window.documentPictureInPicture?.requestWindow){
 }
 if(!el("projector").requestFullscreen)el("full").hidden=true;
 el("full").onclick=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else el("projector").requestFullscreen().catch(()=>{});};
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!el("projector").hidden)closeAudience();});
+document.addEventListener("keydown",event=>{
+  if(el("projector").hidden)return;
+  if(event.key==="Escape"){
+    event.preventDefault();closeAudience();return;
+  }
+  if(event.key!=="Tab")return;
+  const first=el("back"),last=el("full").hidden?first:el("full");
+  if(document.activeElement===(event.shiftKey?first:last)){
+    event.preventDefault();
+    (event.shiftKey?last:first).focus();
+  }
+});
 async function start(){
   if(!["idle","error"].includes(phase))return;
   wordRepair.close();repairCapture.reset();startedBeforeFinal.clear();
@@ -772,12 +787,12 @@ async function start(){
   if (sessionCorpus !== availableCorpus) { sessionCorpus = availableCorpus; refreshPredictor(); }
   const continueTyped=order.length>0&&order.every(id=>records.get(id)?.source==="typed");
   if(!continueTyped)output.cancelAll();
-  if(mode()==="continuous")voiceSetup.startSession();
+  voiceSetup.startSession();
   predictive.reset();openTurns.clear();incompleteTurns.clear();detailHeldTurns.clear();readingRevisions.clear();firstCaptionTurns.clear();voiceOnsets.clear();showPrediction();
   const token=++run;reader?.dispose?.();closing=false;phase="loading";notes="";errorAt=0;traceValues=[];stageControls();
   if(!continueTyped){
     el("history").replaceChildren();records.clear();order.length=0;el("history-empty").hidden=false;el("phrase-count").textContent="0 phrases";
-    mainText="";latestPublic="";lastExplicitCaption="";latest=null;typedRecord=null;typedControls();el("caption-kind").textContent="Awaiting first phrase";
+    mainText="";latestPublic="";latest=null;typedRecord=null;typedControls();el("caption-kind").textContent="Awaiting first phrase";
   }
   draftText="";draftId=null;showCaption();
   for(const id of ["fps","tracked","first-caption","first-voice","delay","voice-delay","motion-val","ready-time","model-time","queue-time","reader-runtime"])el(id).textContent="—";
@@ -789,7 +804,7 @@ async function start(){
     rewindReplay:signal=>window.rentakReplay?.rewindForCapture?.(signal),
     // Drafts already get approximate visual rivals. Reserve exact alignment
     // and contextual reranking for quiet endpoints and committed intervals.
-    needsAlternatives:()=>!["final","continuous"].includes(mode()),
+    needsAlternatives:()=>mode()==="predictive",
     continuousReading:()=>mode()==="continuous",
     needsBlankReading:()=>learnEnabled()&&learner.stats().samples>=2,
     phrasePause:()=>Number(el("phrase-pause").value),
@@ -846,8 +861,8 @@ async function start(){
       if(token!==run||closing||repairCapture.owns(m.phraseId))return;
       rememberOnset(m);
       m.revision=nextRevision(m.phraseId);
-      const immediate=el("fast-preview").checked;
-      const visible=immediate?m.words:previewWords(m,previousPreview);
+      const policy=mode();
+      const visible=policy==="predictive"?m.words:previewWords(m,previousPreview);
       previousPreview={phraseId:m.phraseId,windowStart:m.windowStart,end:m.end,words:m.words};
       if(m.evidenceOnly){
         if(mode()==="continuous"&&!m.detailHold&&!incompleteTurns.has(m.phraseId))predictive.draft(m,"continuous");
@@ -856,13 +871,13 @@ async function start(){
       const parts=openTurns.get(m.phraseId)||[];
       draftId=m.phraseId;draftText=[...parts.map(p=>p.text),...visible.map(word=>word.text)].join(" ");
       showCaption();markFirstCaption({...m,text:draftText});
-      const policy=mode(),detailHold=m.detailHold||detailHeldTurns.has(m.phraseId);
+      const detailHold=m.detailHold||detailHeldTurns.has(m.phraseId);
       if(detailHold){predictive.pause(m.phraseId);showPrediction("",policy==="continuous"?"Move closer for a clearer reading.":detailHoldMessage);}
       const decision=detailHold||incompleteTurns.has(m.phraseId)||parts.some(p=>p.held)?null:predictive.draft(m,policy);
-      if(decision&&policy!=="final") {
-        const suggestion=decision.suggestion.ranked.filter(x=>x.word!=="<end>").slice(0,3).map(x=>x.word).join(" / ");
-        showPrediction(policy==="predictive"&&suggestion?"Possible next word · "+suggestion:"",
-          decision.repair?"Earlier audio differs. Confirm the final words.":decision.reason);
+      if(decision) {
+        const suggestions=policy==="predictive"?decision.suggestion.ranked.filter(x=>x.word!=="<end>").slice(0,3).map(x=>x.word):[];
+        showPrediction(suggestions.length ? "Possible next "+(suggestions.length===1?"word":"words")+" · "+suggestions.join(", ") : "",
+          decision.repair?"Earlier audio differs. Check the final words.":"");
       }
       traceEvent("reading",{kind:"draft",phraseId:m.phraseId,revision:m.revision,wordCount:m.words.length,captureStartMs:m.start*1000,captureEndMs:m.end*1000,
         availableAtMs:performance.now(),policy,decision:detailHold?"small image · review":decision?.reason||"waiting",releaseKind:decision?.words.length>decision?.observed?"forecast":"observed"});

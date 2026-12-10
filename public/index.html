@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#142d2a"><title>Rentak · Word recognizer</title>
 <link rel="stylesheet" href="lab.css">
+<link rel="stylesheet" href="laptop-camera.css">
 <script src="account-context.js"></script><script src="account-scope.js"></script>
 <script>if(!location.hash){let loan=false;try{loan=sessionStorage.getItem(rentakStorageKey("silent-speech.wireframe.loan.v1"))==="true";}catch{}location.replace(loan?"communication.html#speak":"live.html");}</script>
 <script defer src="cue-vocabulary.js"></script><script defer src="engine.js"></script><script defer src="examples.js"></script><script defer src="camera.js"></script><script defer src="screens.js"></script><script defer src="lab.js"></script>
@@ -34,7 +35,8 @@
           <div class="feed-foot" id="feed-status"></div>
         </div>
         <div id="feature-readings" class="live-values" aria-label="Per-frame measurements"></div>
-        <label class="field" id="cue-camera-field" hidden>Camera<select id="cue-camera"><option value="">System default camera</option></select></label>
+        <div id="cue-camera-field" hidden><label class="field">Camera<select id="cue-camera"><option value="">System default camera</option></select></label>
+          <div data-laptop-camera hidden></div></div>
         <div id="input-controls"></div>
         <div class="capturebar" id="capture-progress" hidden><span></span></div>
       </section>

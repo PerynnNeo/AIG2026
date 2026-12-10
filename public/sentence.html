@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#12362e">
 <title>Rentak · Sentence rehearsal</title><link rel="stylesheet" href="sentence.css">
+<link rel="stylesheet" href="laptop-camera.css">
 <script src="account-context.js"></script><script src="account-scope.js"></script>
 <script>try{if(sessionStorage.getItem(rentakStorageKey("silent-speech.wireframe.loan.v1"))==="true")location.replace("communication.html#speak");}catch{}</script>
 <script type="module" src="sentence.js"></script><script type="module" src="handover.js"></script></head>
@@ -17,6 +18,7 @@
   <div class="overlay" id="capture-note">Camera off</div><div class="timer" id="timer">0.0 s</div>
 </div>
 <label for="rehearsal-camera">Camera</label><select id="rehearsal-camera"><option value="">System default camera</option></select>
+<div data-laptop-camera hidden></div>
 <div class="actions"><button class="primary" id="camera-on">Start camera</button><button class="primary" id="record" hidden>Record a sentence</button><button class="primary" id="finish" hidden>Stop &amp; transcribe</button><button id="off" hidden>Turn off camera</button><label class="filebutton" id="pickvideo">Choose video<input id="video-file" type="file" accept="video/*"></label></div>
 <p class="hint">One face, up to 12 seconds. Your webcam microphone stays off. A local video can also be read with its sound muted.</p>
 <div class="modelrow"><button id="prepare" class="textbutton">Prepare sentence reader</button><span>First download ≈ 203 MB + tracker</span></div>

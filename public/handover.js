@@ -5,7 +5,7 @@ const initialHandover = localStorage.getItem(KEY);
 const PERSONAL_KEYS = [
   "silent-speech.wireframe.personal.v1", "silent-speech.wireframe.observed.v1",
   "silent-speech.recognition.v2", "silent-speech.live.examples.v1", "silent-speech.live.learn.v1",
-  "silent-speech.personal.v1", "silent-speech.live.voice-choice.v1"
+  "silent-speech.personal.v1", "silent-speech.live.voice-choice.v1", "rentak.laptop-camera.v1"
 ];
 function leavePersonalSession() {
   window.speechSynthesis?.cancel();

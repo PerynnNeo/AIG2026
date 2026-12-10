@@ -8,7 +8,15 @@ Set aside about five minutes. After allowing camera access, silently mouth the d
 
 Choose **Use typing instead** to start with a keyboard. To return to camera setup or clear your readings, open **My account** in Live. Confirmed onboarding readings stay with the account on this computer. Use the same browser profile and app address to retain browser-saved cues, remembered voice recordings and local preferences.
 
+## Use a laptop webcam on your PC
+
+On the laptop, open the Laptop-Webcam-Stream helper, choose **1** in **Start-Camera.cmd**, and keep it running on the same private network. On the PC, look at the **Camera** selector in Rentak. If it shows **Laptop webcam**, choose **Test camera** in Live to check the feed. Otherwise, expand **Connect laptop webcam**, paste the helper’s full link and select **Use laptop webcam**. The link also works during first-time camera setup. Rentak reuses the selected laptop feed for Live, rehearsal and word cues.
+
+If the laptop helper restarts, replace the link in **Connect laptop webcam**. Close any other viewer before you start a Rentak session.
+
 ## Choose your voice
+
+Both speech modes use your saved voice or **Captions only** when you choose **Start live session**. Changing the speech mode leaves that voice preference in place.
 
 Open **Voice & call setup** on the Live screen. **Local personal voice** uses a permitted 5–10 second recording with the local Chatterbox model. **Installed device voice** uses a voice present on this computer. **ElevenLabs** uses your account credits and sends the selected recording on clone creation and released text on synthesis. Private continuation suggestions stay on the laptop.
 
@@ -18,7 +26,9 @@ For ElevenLabs, enter the API key in the AIG2026 project’s `.env` file as `ELE
 
 The local English language model uses aggregate continuation counts from Google’s Taskmaster-1 spoken user turns. The model notice documents the source, licence, training split, measured coverage and limitations. [Conversation model and attribution](conversation-model-notice.md)
 
-**Speech timing** defaults to **Continuous speech**. Choose **Start live session** once. When consecutive camera readings agree on the opening words, the voice can begin while you are still mouthing the sentence. During active movement, a strongly supported connecting word can play one word ahead. For “Could you pass that to Mum?”, Live waits for visual evidence of the name. When the phrase finishes, the voice speaks the remaining words automatically. If the reader revises words already heard, the voice announces a correction. Other timing modes offer private review. To rehearse, open **Replay and measure a turn** and choose a muted local video. Use the observer timer from the prompt until the listener confirms the intended meaning.
+**Continuous speech** is the default. Choose **Start live session** once. As readings agree, Live shows a private draft and can begin voicing the opening words while you continue mouthing. When you finish, it speaks the remaining words automatically. If the final reading changes words the listener has already heard, the voice announces a correction.
+
+Choose **Predictive speech** for an immediate, changeable private draft and possible next words. Strong visual and language evidence can release a connecting word one word ahead. For “Could you pass that to Mum?”, Live waits for visual evidence of the name. Uncertain final readings stay on your screen for review. To rehearse either mode, open **Replay and measure a turn** and choose a muted local video. Use the observer timer from the prompt until the listener confirms the intended meaning.
 
 **Reading a timing export.** In the exported JSON, match a reading to its speech using `phraseId` and `revision`. Each queued `jobId` has a numeric `playbackAttempt` so a manual replay can be measured separately. Filter the events to `type: "timing"` to see queue entry, synthesis request, audio readiness, playback start and end, cancellations and failures. Generated audio includes the local model or cloud round trip and decoding. A cache hit records when audio became available for reuse. If private preparation supplies the released word, its synthesis timestamps can precede queue entry. The installed device voice reports its request and the browser’s speech start and end events. Its internal synthesis timing is unavailable.
 
@@ -28,7 +38,7 @@ The file uses milliseconds on the private control tab’s performance clock. `el
 
 **CPU inference.** The bundled local server enables cross-origin isolation for the private control tab, Audience tab and workers. The webcam reader configures up to four WASM threads, using at most half the reported logical cores on systems with two or more. A plain static host or unsupported browser uses one thread. If threaded worker initialization is blocked, the reader retries with one thread. The thread count describes runtime configuration. Measure capture and playback latency on the device being used. [ONNX Runtime Web settings](https://onnxruntime.ai/docs/tutorials/web/env-flags-and-session-options.html)
 
-The home page opens **Live conversation**. Choose **Start live session**, allow video from the webcam, and wait for **Watching** or **Reading live**. Keep your mouth visible while mouthing English. When you finish a sentence, rest your mouth for about 1.2 seconds. Live finishes the sentence and keeps watching for the next one. Under **Speech timing**, choose a shorter or longer pause to suit your pace. **Finish phrase** closes the current sentence immediately. Ending the session releases the camera and stops voice output.
+The home page opens **Live conversation**. Choose **Start live session**, allow video from the webcam, and wait for **Watching** or **Reading live**. Keep your mouth visible while mouthing English. When you finish a sentence, rest your mouth for about **0.75 seconds**. Live finishes the sentence and keeps watching for the next one. If you pause between words, **End-of-phrase pause** also offers 1.2, 1.5 and 3 seconds. **Finish phrase** closes the current sentence immediately. Ending the session releases the camera and stops voice output.
 
 Live starts with an available installed voice. Open **Voice & call setup** to select a different voice or **Captions only**. For a local personal voice, choose a permitted 5–10 second recording. A previous voice note can supply the reference for someone who can no longer record it. Select **Remember this recording on this device** only on a personal browser. The next phrase can be prepared during playback. Recently repeated phrases can reuse generated audio for the same voice. **Stop voice** mutes playback while captions continue.
 

@@ -16,8 +16,9 @@ export async function openNativeReader(status, {location=globalThis.location, re
   const {runtimeInfo} = await preparation.json(), tokens = await vocabulary.json();
   if (runtimeInfo?.backend !== 'native' || !Array.isArray(tokens) || tokens.length !== 5049)
     throw Error('Incompatible native reader.');
-  return {runtimeInfo,tokens,async infer(pixels,count,sequence) {
+  return {runtimeInfo,tokens,async infer(pixels,count,sequence,attention=false) {
     const start = performance.now(), headers = {'Content-Type':'application/octet-stream'};
+    if (attention && runtimeInfo.attention) headers['X-Rentak-Decode'] = 'attention';
     if (salt && sequence != null && /^[a-zA-Z0-9_.-]{1,64}$/.test(sequence))
       headers['X-Rentak-Sequence'] = salt+'.'+sequence;
     const response = await request(endpoint+'decode?frames='+count,{
@@ -28,6 +29,11 @@ export async function openNativeReader(status, {location=globalThis.location, re
         'Native inference unavailable (HTTP '+response.status+').');
       error.busy=response.status===429;
       throw error;
+    }
+    if (headers['X-Rentak-Decode'] && response.headers.get('Content-Type')?.startsWith('application/json')) {
+      const {reading,timing} = await response.json();
+      if (!reading || typeof reading.text !== 'string' || !Array.isArray(reading.words)) throw Error('Incomplete native final reading.');
+      return {reading,timing:{...timing,nativeRoundTripMs:performance.now()-start}};
     }
     const bytes = await response.arrayBuffer();
     if (bytes.byteLength !== count*5049*4) throw Error('The native reader returned an incomplete result.');
