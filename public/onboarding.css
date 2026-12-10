@@ -137,6 +137,7 @@ body:is([data-view="welcome"],[data-view="auth"]) .mast {display:none}
 .setup-page[data-view="auth"] {background:white}
 .setup-page[data-view="auth"] main {width:100%;max-width:none;padding:0}
 .auth-art {display:none}
+.entry-title {display:none}
 .auth-fields {display:grid;grid-template-rows:auto 1fr;min-height:100svh;padding:16px clamp(20px,5vw,64px) 32px}
 #entry-back {justify-self:start;background:transparent;color:#344862;padding-inline:8px}
 .account-panel {align-self:center;width:min(100%,392px);margin:20px auto;text-align:center}
@@ -147,10 +148,22 @@ body:is([data-view="welcome"],[data-view="auth"]) .mast {display:none}
 #auth-form .primary {background:#112c55}
 #change-mode {margin-top:16px;color:#193e75}
 @media(min-width:800px) {
-  #auth {display:grid;grid-template-columns:minmax(300px,1.03fr) minmax(360px,1fr);min-height:100svh}
-  .auth-art {display:grid;grid-template-rows:auto 1fr;align-items:center;justify-items:center;background:#0a2041;color:#eef4ff;padding:clamp(28px,4vw,68px);overflow:hidden}
-  .auth-art .auth-brand {justify-self:start;font-size:clamp(1.25rem,2vw,1.85rem);font-weight:660;letter-spacing:-.055em}
-  .auth-art img {width:min(100%,48svh,480px);height:auto;border-radius:50%}
+  #auth,.entry-shell {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:100svh}
+  .entry-shell {width:100%;padding:0;grid-template-rows:1fr auto auto 1fr;column-gap:0;row-gap:0;
+    background:linear-gradient(to right,#102747 50%,white 50%)}
+  .auth-art,.entry-shell header,.entry-shell .voice-art {padding-inline:clamp(36px,6vw,112px)}
+  .auth-art {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;background:#102747;color:#eef4ff}
+  .entry-shell .voice-art {grid-column:1;grid-row:2;display:block}
+  .entry-shell header {grid-column:1;grid-row:3}
+  .auth-art img,.entry-shell .welcome-logo {display:block;width:clamp(84px,9vw,144px);height:auto;margin:0 0 24px}
+  .auth-art .auth-brand,.setup-page .entry-shell h1 {font-size:clamp(2.5rem,4.6vw,5rem);line-height:1.06;font-weight:680;letter-spacing:-.065em}
+  .auth-art p,.entry-shell header p {max-width:31ch;color:#cedcf2;font-size:clamp(1rem,1.35vw,1.25rem);margin:16px 0 0}
+  .entry-shell .entry-actions {grid-column:2;grid-row:1/-1;width:min(calc(100% - 80px),392px);display:flex;flex-direction:column;text-align:left;gap:12px}
+  .entry-title {display:block;color:#142544;font-size:2rem}
+  .entry-shell #switch-register {background:#112c55;color:white}
+  .entry-shell #switch-login {background:white;border:1px solid #bbc9da;color:#142544}
+  .entry-shell #guest {color:#344862}
+  .entry-shell #guest-help {color:#53637d;text-align:center}
   .auth-fields {padding:clamp(18px,3.5vh,42px) clamp(28px,5vw,80px)}
   .account-panel {text-align:left}
   .account-panel .account-wordmark {display:none}
