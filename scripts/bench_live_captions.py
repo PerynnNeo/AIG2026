@@ -1,4 +1,4 @@
-"""Replay aligned LRS3 crops at camera speed through the Live page. No camera or audio is used."""
+"""Replay aligned crops or full-face videos in Live. Use --device-speech for muted voice timing."""
 import argparse
 import base64
 import json
@@ -54,6 +54,101 @@ REPLAY = """
 }
 """
 
+VOICE_WINDOW_MS = 1800
+VOICE_DRAIN_MS = 15000
+
+
+def configure_output(page, args):
+    timing = page.locator("#predictive-enabled")
+    modes = timing.locator("option").evaluate_all("(items)=>items.map(o=>o.value)")
+    if args.release_mode in modes:
+        timing.select_option(args.release_mode)
+    elif args.device_speech or args.release_mode != "continuous":
+        raise RuntimeError(f"This build does not offer {args.release_mode!r} speech timing.")
+    # A legacy captions-only overlay may predate continuous timing. Keep its
+    # original selected mode, and still explicitly turn off voice.
+    mode = timing.input_value()
+    page.click("#setup")
+    provider = "device" if args.device_speech else "captions"
+    providers = page.locator("#voice-provider option").evaluate_all("(items)=>items.map(o=>o.value)")
+    if provider in providers:
+        page.select_option("#voice-provider", provider)
+    elif provider == "captions" and mode != "continuous":
+        # Historical builds start with voice disabled and offer no captions
+        # provider. Avoid enabling any voice, even before the first clip.
+        if page.locator("#voice-toggle").get_attribute("aria-pressed") == "true":
+            page.click("#enable")
+    else:
+        raise RuntimeError(f"This build cannot select the requested {provider!r} voice provider.")
+    if args.device_speech:
+        page.wait_for_function("Array.from(document.querySelector('#device-speaker').options).some(o=>o.value)")
+        page.evaluate("""()=>{
+          const speak=speechSynthesis.speak.bind(speechSynthesis);
+          speechSynthesis.speak=u=>{
+            u.volume=0;
+            const requests=window.deviceRequests;
+            const request={text:u.text, requestedAtMs:performance.now(), startedAtMs:null, error:null};
+            requests?.push(request);
+            u.addEventListener('start',()=>request.startedAtMs=performance.now(),{once:true});
+            u.addEventListener('error',e=>request.error=e.error,{once:true});
+            speak(u);
+          };
+        }""")
+        if mode != "continuous":
+            page.click("#enable")
+            page.wait_for_function("document.querySelector('#voice-toggle').getAttribute('aria-pressed')==='true'")
+    page.locator("#settings .close").click()
+    if not args.device_speech:
+        page.wait_for_function("document.querySelector('#voice-toggle').getAttribute('aria-pressed')==='false'")
+    return mode
+
+
+def init_audio_trace(page):
+    page.evaluate("""()=>{
+      window.audioEvents=[]; window.deviceRequests=[];
+      for(const type of ['timing','playback'])window.addEventListener('rentak:'+type,e=>{
+        const {kind,jobId,playbackAttempt,stage,firstVoiceMs,provider,phraseId,atMs}=e.detail;
+        if(jobId)window.audioEvents.push({kind,jobId,playbackAttempt,stage,firstVoiceMs,provider,phraseId,atMs});
+      });
+    }""")
+
+
+def audio_result(page, device_speech):
+    result = page.evaluate("""()=>({
+      voice_enabled:document.querySelector('#voice-toggle').getAttribute('aria-pressed')==='true',
+      voice_provider:document.querySelector('#voice-provider').value,
+      audio_events:window.audioEvents, device_requests:window.deviceRequests
+    })""")
+    if not device_speech and (result["voice_enabled"] or result["audio_events"] or result["device_requests"]):
+        raise RuntimeError("Captions-only replay unexpectedly attempted voice playback.")
+    return result
+
+
+def drain_device_audio(page, observed_events, timeout_ms=VOICE_DRAIN_MS):
+    """Wait for jobs already queued at the observation cutoff before switching clips."""
+    queued = [{"jobId": event["jobId"], "playbackAttempt": event.get("playbackAttempt")}
+              for event in observed_events if event["kind"] == "queued"]
+    return page.evaluate("""async ({queued, timeout})=>{
+      const key=job=>JSON.stringify([job.jobId, job.playbackAttempt ?? null]);
+      const jobs=new Map(queued.map(job=>[key(job),job]));
+      const terminal=new Set(['playback-end','cancelled','failed']);
+      const pending=()=>{
+        const settled=new Set(window.audioEvents.filter(e=>terminal.has(e.kind)).map(key));
+        return [...jobs].filter(([id])=>!settled.has(id)).map(([,job])=>job);
+      };
+      const start=performance.now();
+      const deadline=start+timeout;
+      let open=pending();
+      while(open.length && performance.now()<deadline){
+        await new Promise(resolve=>setTimeout(resolve,Math.min(50,deadline-performance.now())));
+        open=pending();
+      }
+      const started=window.deviceRequests.filter(r=>r.startedAtMs!=null)
+        .sort((a,b)=>a.startedAtMs-b.startedAtMs);
+      return {all_settled:open.length===0, queued_count:jobs.size, pending_jobs:open,
+              waited_ms:Math.round(performance.now()-start), started_device_texts:started.map(r=>r.text)};
+    }""", {"queued": queued, "timeout": timeout_ms})
+
 
 def run(args, directory):
     webroot = directory / "public"
@@ -83,16 +178,19 @@ def run(args, directory):
     try:
         url = f"http://127.0.0.1:{int(proc.stdout.readline())}/live.html"
         with sync_playwright() as p:
-            browser = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+            browser = p.chromium.launch(channel=args.browser, args=["--autoplay-policy=no-user-gesture-required","--mute-audio"])
             page = browser.new_page()
             prepare_disposable_account(page.context, url)
             page.on("pageerror", lambda e: print("Page error:", e, flush=True))
             page.goto(url)
+            mode = configure_output(page,args)
+            init_audio_trace(page)
             if args.immediate:
                 page.check("#fast-preview")
             for clip in data["clips"][:args.clips]:
                 buf = (args.manifest.parent / clip["file"]).read_bytes()
                 page.evaluate(REPLAY, {"bytes": base64.b64encode(buf).decode(), "count": clip["frames"]})
+                page.evaluate("window.audioEvents=[];window.deviceRequests=[]")
                 page.click("#start")
                 try:
                     page.wait_for_function("document.querySelector('#capture-state').classList.contains('live') || document.querySelector('#capture-state').textContent==='Stopped'",
@@ -109,6 +207,9 @@ def run(args, directory):
                     page.wait_for_function("bench.done", timeout=20000)
                 except Exception:
                     pass  # Keep abstentions and timeouts in the denominator.
+                if args.device_speech:
+                    page.wait_for_timeout(VOICE_WINDOW_MS)
+                audio = audio_result(page,args.device_speech)
                 page.click("#stop")
                 page.wait_for_selector("#start:visible", timeout=30000)
                 result = page.evaluate("""()=>{bench.cleanup();return {events:bench.events,
@@ -120,7 +221,7 @@ def run(args, directory):
                 final = next((e for e in result["events"] if e["kind"] == "final"), {})
                 row = dict(id=clip["id"], reference=clip["reference"].strip(), first_ms=first.get("ms"),
                            first_text=first.get("text"), correct_first_word_ms=correct.get("ms"),
-                           final_delay_ms=final.get("resultAgeMs"), **result)
+                           final_delay_ms=final.get("resultAgeMs"), release_mode=mode, **audio, **result)
                 rows.append(row)
                 print(json.dumps({k:v for k,v in row.items() if k!="events"}), flush=True)
             browser.close()
@@ -141,17 +242,8 @@ def full_face(args):
         page=browser.new_page()
         sign_in_test_account(page.context, args.url)
         page.goto(args.url)
-        if args.device_speech:
-            page.evaluate("""()=>{
-              const speak=speechSynthesis.speak.bind(speechSynthesis);
-              speechSynthesis.speak=u=>{u.volume=0;speak(u);};
-            }""")
-            page.click("#setup")
-            page.select_option("#voice-provider","device")
-            page.wait_for_function("Array.from(document.querySelector('#device-speaker').options).some(o=>o.value)")
-            page.click("#enable")
-            page.locator("#settings .close").click()
-            page.select_option("#predictive-enabled","incremental")
+        mode = configure_output(page,args)
+        init_audio_trace(page)
         page.evaluate("""()=>{
           window.events=[];
           for(const type of ['reading','timing','playback'])window.addEventListener('rentak:'+type,e=>queueMicrotask(()=>{
@@ -165,14 +257,14 @@ def full_face(args):
             if not source.suffix:
                 source=source.with_suffix(".mp4")
             page.set_input_files("#replay-file",source)
-            page.evaluate("window.events=[]")
+            page.evaluate("window.events=[];window.audioEvents=[];window.deviceRequests=[]")
             page.click("#start")
             page.wait_for_function("window.events.some(e=>e.kind==='reader-ready') || document.querySelector('#capture-state').textContent==='Stopped'",timeout=120000)
             if page.locator("#capture-state").inner_text()=="Stopped":
                 raise RuntimeError(page.locator("#session-status").inner_text())
             page.wait_for_selector("#start:visible",timeout=30000)
             if args.device_speech:
-                page.wait_for_timeout(1800)
+                page.wait_for_timeout(VOICE_WINDOW_MS)
             events=page.evaluate("window.events")
             first=next((e for e in events if e["kind"]=="first-caption"),{})
             final=[e for e in events if e["kind"]=="final"]
@@ -181,7 +273,11 @@ def full_face(args):
                  "first_voice_ms":next((e["firstVoiceMs"] for e in events if e.get("firstVoiceMs") is not None),None),
                  "spoken_captions":[e["text"] for e in events if e.get("kind")=="start" and e.get("releaseKind")],
                  "issues":[e.get("decision") for e in events if e["kind"]=="drop"],
-                 "runtime":page.locator("#reader-runtime").text_content()}
+                 "runtime":page.locator("#reader-runtime").text_content(),
+                 "release_mode":mode,"final_decisions":[e.get("decision") for e in final],
+                 **audio_result(page,args.device_speech)}
+            if args.device_speech:
+                row["audio_drain"] = drain_device_audio(page, row["audio_events"])
             print(json.dumps(row),flush=True)
             rows.append(row)
         browser.close()
@@ -199,8 +295,9 @@ if __name__ == "__main__":
     ap.add_argument("--full-face",type=Path,help="JSON map of video filenames or MP4 stems to references, beside the video files")
     ap.add_argument("--url",default="http://127.0.0.1:3000/live.html",
                     help="Running local Live page for full-face replay. Sign in using RENTAK_TEST_USERNAME and RENTAK_TEST_PASSWORD.")
-    ap.add_argument("--device-speech",action="store_true",help="Enable stable-word speech with a muted installed voice during full-face replay")
-    ap.add_argument("--browser",default=None,help="Installed full-face replay browser, e.g. msedge for H.264 playback")
+    ap.add_argument("--device-speech",action="store_true",help="Measure muted installed device speech during replay")
+    ap.add_argument("--release-mode",default="continuous",choices=["continuous","incremental","predictive","final"],help="Speech timing during replay")
+    ap.add_argument("--browser",default=None,help="Installed browser channel, e.g. msedge for Windows voices or H.264 playback")
     args=ap.parse_args()
     if args.full_face:
         full_face(args)

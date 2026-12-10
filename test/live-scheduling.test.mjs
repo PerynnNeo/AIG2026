@@ -42,7 +42,9 @@ test("resumed motion, different capture content and missing final alternatives r
   const replacement=endpoint.frames.map(f=>({...f}));
   await decoder.run({kind:"final",id:"p1",frames:replacement},true,read);
   assert.equal(calls,4);
-  await decoder.run(endpoint,false,()=>({result:{text:"HELLO"},timing:{}}));
+  // Approximate draft rivals are insufficient for exact final ranking,
+  // even when the camera frames themselves are identical.
+  await decoder.run(endpoint,false,evaluated);
   await decoder.run({...endpoint,kind:"final"},true,read);
   assert.equal(calls,5);
 });

@@ -40,7 +40,11 @@ export function bindCloudVoice(output) {
     }
     finally { busy = false; deletionConfirmed = false; el('delete-clone').textContent = 'Delete cloud clone'; updateForm(); }
   }
-  const refresh = () => operate(() => request('status'));
+  let checking;
+  const refresh = () => {
+    if (!checking) checking = operate(() => request('status')).finally(() => { checking = null; });
+    return checking;
+  };
   el('refresh-cloud').onclick = refresh;
   for (const key of ['clone-consent','clone-sample','clone-name']) el(key).addEventListener('input',updateForm);
   el('create-clone').onclick = () => {

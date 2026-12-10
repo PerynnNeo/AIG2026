@@ -81,6 +81,20 @@ def check_blank_recovery(page, sample, wording):
     assert not page.evaluate("voiceRequests.length")
     page.locator("#learn-opt").check()
 
+    # Continuous mode speaks the actual matched phrase even if the decoder
+    # emitted zero tokens. Disabling learning affects subsequent turns.
+    page.locator("#predictive-enabled").select_option("continuous")
+    assert page.evaluate("s=>testBlank(s)", sample)
+    page.wait_for_function("word=>voiceRequests.includes(word)", arg=wording)
+    page.evaluate("finishVoice()")
+    expect(page.locator("#review-latest")).to_be_hidden()
+    expect(page.locator("#aud-final")).to_have_text(wording)
+    page.locator("#learn-opt").uncheck()
+    expect(rows).to_have_count(2)
+    assert not page.evaluate("s=>testBlank(s)", sample)
+    assert page.evaluate("sounded")==[wording]
+    page.locator("#learn-opt").check()
+
 
 def exercise(url):
     with sync_playwright() as tool:

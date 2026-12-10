@@ -8,7 +8,7 @@
 <body><a class="skip" href="#main">Skip to session</a>
 <header class="mast"><div class="shell banner"><a class="brand" href="live.html" aria-label="Rentak home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span> Rentak</a>
 <nav aria-label="Main"><a aria-current="page" href="live.html">Live session</a><a href="sentence.html">Rehearsal</a><a href="index.html#teach">Word cues</a><a href="communication.html#book">Phrasebook</a><a data-account-link hidden href="onboarding.html?manage=1">My account</a></nav></div></header>
-<main class="shell" id="main"><div class="titlebar"><div><h1>Live conversation</h1><p>Start once and mouth your words in English. Captions update as you go.</p></div><button class="outline" id="setup">Voice &amp; call setup</button></div>
+<main class="shell" id="main"><div class="titlebar"><div><h1>Live conversation</h1><p>Start once and mouth your words in English. Live speaks as you go.</p></div><button class="outline" id="setup">Voice &amp; call setup</button></div>
 <noscript>Enable JavaScript to run the live reader.</noscript>
 <p id="replay-origin" class="notice" hidden>Source: muted local video</p>
 <div class="layout"><div class="left">
@@ -29,6 +29,7 @@
 <p class="notice" id="repair-notice" role="status" hidden></p>
 <div class="controls"><button id="start" class="primary">Start live session</button><button id="stop" class="stop" hidden>End session</button><button class="outline" id="flush" hidden>Finish phrase</button>
 <button class="voice-toggle" id="voice-toggle" aria-pressed="false"><span class="voice-symbol" aria-hidden="true">◖</span><span id="voice-mode">Enable voice</span></button></div>
+<p id="live-voice-status" class="small" role="status" hidden></p>
 <p id="session-status" class="notice" role="status">Your microphone stays off. The visual reader runs on this computer.</p>
 <p id="output-progress" class="notice" role="status" hidden></p>
 <p class="small"><a href="index.html#quick">Use a quick word cue</a> to teach and recognise a greeting with the webcam. No model download.</p>
@@ -64,9 +65,9 @@
 <select id="phrase-pause"><option value="1.5">1.5 seconds</option><option value="3">3 seconds</option></select>
 <p class="small">Keep mouthing to continue the same phrase, or select <strong>Finish phrase</strong> when you’re done.</p>
 <label class="check"><input id="fast-preview" type="checkbox">Show tentative words immediately on my screen</label>
-<label for="predictive-enabled">When to release words</label><select id="predictive-enabled"><option value="final">Finished phrases</option><option value="manual">Confirm each phrase</option><option value="incremental">Stable words</option><option value="predictive">Predictive speech (experimental)</option></select>
+<label for="predictive-enabled">Speech timing</label><select id="predictive-enabled"><option value="continuous">Continuous speech</option><option value="final">Finished phrases with review</option><option value="manual">Confirm each phrase</option><option value="incremental">Stable words with review</option><option value="predictive">Predictive speech with review (experimental)</option></select>
 <label class="check"><input id="predictive-phrasebook" type="checkbox">Use my saved English phrases for private next-word suggestions</label>
-<p class="small">Predictive speech can say a word before you finish mouthing it. Its release rules are experimental and have yet to be calibrated on speakers.</p>
+<p class="small">Live speaks as you mouth the phrase. It can anticipate a connecting word and waits for you to mouth a name. Choose Fix one word to correct a reading.</p>
 <p id="predictive-preview" class="readout" aria-live="polite"></p><p id="predictive-status" role="status" class="small"></p></section>
 <section class="panel"><div class="panelhead"><h2>Personal learning</h2><span id="training-state">Off</span></div>
 <label class="check"><input id="learn-opt" type="checkbox">Use my confirmed examples</label>
@@ -94,7 +95,7 @@
 <section id="projector" role="dialog" aria-modal="true" aria-label="Audience view" hidden><div class="aud-top"><span class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Rentak</span><button id="back" class="stage-link">Return to controls</button></div><div class="aud-content"><p id="aud-final" aria-live="polite">Waiting for captions.</p><p id="aud-draft"></p></div><div class="aud-bottom"><span id="aud-status">Camera off</span><button id="full" class="stage-link">Full screen</button></div></section>
 <dialog id="settings"><form method="dialog"><button aria-label="Close setup" class="close">×</button></form><h2>Voice &amp; call setup</h2>
 <div class="modalpart"><h3>Your voice</h3><label for="voice-provider">Voice source</label>
-<select id="voice-provider"><option value="local">Personal voice · on this device</option><option value="device">Installed device voice</option><option value="cloud">ElevenLabs · online</option></select>
+<select id="voice-provider"><option value="local">Personal voice · on this device</option><option value="device">Installed device voice</option><option value="cloud">ElevenLabs · online</option><option value="captions">Captions only</option></select>
 <div id="local-settings"><p>Choose 5–10 seconds of clear speech from yourself or someone who agreed. An older voice note works. The first personal-voice download is about 1.5 GB.</p>
 <label class="check"><input type="checkbox" id="voice-consent"> I have permission to use this voice.</label>
 <div class="buttons"><label class="file-label">Choose a recording<input type="file" id="ref" accept="audio/*,.wav,.mp3,.m4a" disabled></label><button class="outline" id="forget" hidden>Remove voice</button></div>

@@ -32,12 +32,13 @@ for(const [i,clip] of manifest.clips.entries()){
   const selected=await decodeVisualWindow(values,dims,tokens,{rerank:true,corpus}), end=performance.now();
   if(selected.rawText!==greedy.text)throw Error("Raw audit mismatch for "+clip.id);
   const speakerView=finalCaptionDisposition({...selected,selectionReview:selected.selection.needsReview});
+  const continuous=selected.continuousCandidate?.text??speakerView.text;
   const top=selected.hypotheses[0];
   const errors=text=>edits(reference,words(text));
   rows.push({index:i,id:clip.id,frames:clip.frames,referenceWords:reference.length,
     greedyErrors:errors(greedy.text),selectedErrors:errors(selected.text),topVisualErrors:errors(top.text),
     oracleErrors:Math.min(...selected.hypotheses.map(h=>errors(h.text))),
-    privateErrors:errors(speakerView.text),privateChanged:speakerView.text!==greedy.text,
+    privateErrors:errors(speakerView.text),continuousErrors:errors(continuous),privateChanged:speakerView.text!==greedy.text,
     eligible:speakerView.releaseText!==null,changed:selected.text!==greedy.text,status:selected.selection.status,
     inferenceMs:entry.inferenceMs,greedyMs:greedyEnd-start,selectedMs:end-greedyEnd});
 }
@@ -47,7 +48,8 @@ function describe(group){
   const wer=key=>referenceWords?+(100*sum(group,key)/referenceWords).toFixed(2):null;
   return {clips:group.length,referenceWords,greedyErrors:sum(group,"greedyErrors"),selectedErrors:sum(group,"selectedErrors"),
     greedyWerPct:wer("greedyErrors"),selectedWerPct:wer("selectedErrors"),
-    privateErrors:sum(group,"privateErrors"),privateWerPct:wer("privateErrors"),topVisualWerPct:wer("topVisualErrors"),
+    privateErrors:sum(group,"privateErrors"),privateWerPct:wer("privateErrors"),
+    continuousErrors:sum(group,"continuousErrors"),continuousWerPct:wer("continuousErrors"),topVisualWerPct:wer("topVisualErrors"),
     nBestOracleWerPct:wer("oracleErrors")};
 }
 function percentiles(key){

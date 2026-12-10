@@ -224,3 +224,344 @@ test("reservations and starts identify the exact accepted reading revision",()=>
   assert.equal(job.meta.revision,17);assert.equal(reservation.revision,17);
   assert.equal(job.id,reservation.jobId);assert.equal(job.meta.jobId,job.id);
 });
+
+test("continuous speech uses a quiet endpoint to release a corroborated word before phrase close",()=>{
+  const h=fixture();
+  const first=reading("HELLO",0.35,{evidenceOnly:true});
+  h.controller.draft(first,"continuous");
+  assert.equal(h.jobs.size,0);
+  const endpoint=reading("HELLO",0.8,{moving:false,motionFresh:false,endpoint:true});
+  h.controller.draft(endpoint,"continuous");
+  h.start("HELLO");
+  h.controller.final({...reading("HELLO MY NAME",3),releaseText:"Hello, my name."},false,"continuous");
+  h.start("my name.");
+  assert.equal(h.heard.at(-1),"Hello, my name.");
+});
+
+function continuousPrefix(text="We are going", extra={}) {
+  const h=fixture();
+  h.controller.draft(reading(text,1),"continuous");
+  const decision=h.controller.draft(reading(text,1.25,extra),"continuous");
+  return {h,decision};
+}
+const releaseContinuous=(h,text)=>h.controller.final({...reading(text,2.5),releaseText:text},false,"continuous");
+
+test("continuous speech waits at a competing continuation and keeps the mouthed name",()=>{
+  const {h,decision}=continuousPrefix("Could you pass");
+  assert.deepEqual(decision.words,["Could","you","pass"]);
+  assert.equal(decision.suggestion.release,null);
+  assert.deepEqual([...h.jobs.values()].map(j=>j.text),["Could you pass"]);
+  h.start("Could you pass");
+  releaseContinuous(h,"Could you pass that to Mum?");
+  h.start("that to Mum?");
+  assert.equal(h.heard.at(-1),"Could you pass that to Mum?");
+});
+
+test("continuous speech forecasts one function word only with fresh unambiguous moving evidence",()=>{
+  const {h,decision}=continuousPrefix();
+  assert.deepEqual(decision.words,["We","are","going","to"]);
+  assert.equal(decision.observed,3);
+  assert.deepEqual([...h.jobs.values()].map(j=>[j.text,j.meta.releaseKind]),[["We are going","observed"],["to","forecast"]]);
+  for(const extra of [
+    {endpoint:true,moving:false},
+    {motionFresh:false},
+    {coverage:.6},
+    {hypotheses:[...reading("We are going").hypotheses,...reading("We are going home").hypotheses]}
+  ]) {
+    const blocked=continuousPrefix("We are going",extra);
+    assert.ok([...blocked.h.jobs.values()].every(j=>j.meta.releaseKind!=="forecast"));
+  }
+});
+
+test("an unheard continuous forecast expires, is revoked on stillness or replaced when the final differs",()=>{
+  for(const stop of [h=>h.controller.limitMovement(false),h=>{h.tick(1001);h.controller.limitMovement(true);}]) {
+    const {h}=continuousPrefix();
+    const speculative=[...h.jobs.values()][1];
+    stop(h);
+    assert.equal(speculative.meta.valid(),false);
+    assert.deepEqual([...h.jobs.values()].map(j=>j.text),["We are going"]);
+  }
+  const {h}=continuousPrefix();
+  h.start("We are going");
+  const unsounded=[...h.jobs.values()][0];
+  releaseContinuous(h,"We are going home.");
+  assert.equal(unsounded.meta.valid(),false);
+  h.start("home.");
+  assert.deepEqual(h.heard,["We are going","We are going home."]);
+});
+
+test("a fresh draft cannot postpone the deadline of a waiting speculative utterance",()=>{
+  const {h}=continuousPrefix();
+  const forecast=[...h.jobs.values()][1];
+  h.tick(800);
+  h.controller.draft(reading("We are going",1.5),"continuous");
+  h.tick(1001);
+  assert.equal(forecast.meta.valid(),false);
+  h.controller.limitMovement(true);
+  assert.deepEqual([...h.jobs.values()].map(j=>j.text),["We are going"]);
+});
+
+test("a matching final reclassifies a pending forecast and preserves the selected name",()=>{
+  const {h}=continuousPrefix();
+  h.start("We are going");
+  const forecast=[...h.jobs.values()][0];
+  releaseContinuous(h,"We are going to Marianne.");
+  assert.equal(forecast.meta.releaseKind,"final");
+  h.tick(2000);
+  h.controller.limitMovement(false);
+  assert.ok(forecast.meta.valid());
+  assert.equal(h.start("to").id,forecast.id);
+  h.start("Marianne.");
+  assert.deepEqual(h.heard,["We are going","We are going to","We are going to Marianne."]);
+});
+
+test("continuous speech audibly corrects only a forecast that was heard and contradicted",()=>{
+  for(const [final,tail] of [
+    ["We are going home to Mum.","Correction, home to Mum."],
+    ["We are going to Mum.","Mum."]
+  ]){
+    const {h}=continuousPrefix();
+    h.start("We are going");h.start("to");
+    assert.equal(releaseContinuous(h,final).repair,false);
+    assert.deepEqual([...h.jobs.values()].map(j=>j.text),[tail]);
+    h.start(tail);
+    assert.equal(h.heard.at(-1),final);
+  }
+});
+
+test("continuous speech cancels a queued misread and automatically repairs a started misread",()=>{
+  for(const started of [false,true]){
+    const h=fixture();
+    for(const t of [1,1.25])h.controller.draft(reading("PASS TO DAD",t),"continuous");
+    const early=[...h.jobs.values()][0];
+    if(started)h.start("PASS TO DAD");
+    // A disputed draft cannot generate an audible repair on its own.
+    h.controller.draft(reading("PASS TO MUM",1.48),"continuous");
+    if(started)assert.equal(h.jobs.size,0);
+    else h.start("PASS TO");
+    const final={...reading("PASS TO DAD",2.2),releaseText:"Pass to Mum tomorrow."};
+    assert.equal(h.controller.final(final,false,"continuous").repair,false);
+    if(!started)assert.equal(early.meta.valid(),false);
+    const release=h.start(started?"Correction, Mum tomorrow.":"Mum tomorrow.");
+    assert.equal(release.meta.releaseKind,started?"correction":"final");
+    assert.equal(h.heard.at(-1),"Pass to Mum tomorrow.");
+    h.controller.final(final,false,"continuous");
+    assert.equal(h.jobs.size,0);
+  }
+});
+
+test("continuous final can retract an extra audible word without replaying the prefix",()=>{
+  const h=fixture();
+  for(const t of [1,1.25])h.controller.draft(reading("I WANT TWO MORE",t),"continuous");
+  h.start("I WANT TWO MORE");
+  h.controller.final({...reading("I WANT TWO",2),releaseText:"I want two."},false,"continuous");
+  h.start("Correction, omit the last word.");
+  assert.equal(h.heard.at(-1),"I want two.");
+});
+
+test("continuous release respects real capture gaps and abstains on a blank without an enrolled match",()=>{
+  const h=fixture();
+  h.controller.draft(reading("HELLO",1,{coverage:0.4}),"continuous");
+  h.controller.draft(reading("HELLO",1.3),"continuous");
+  assert.equal(h.jobs.size,0);
+  h.controller.draft(reading("HELLO",1.6),"continuous");
+  const obsolete=[...h.jobs.values()][0];
+  h.controller.final({...reading("",2),releaseText:""},false,"continuous");
+  assert.equal(h.jobs.size,0);
+  assert.equal(obsolete.meta.valid(),false);
+  h.controller.final({...reading("",1,{phraseId:"match"}),releaseText:"Good morning!"},false,"continuous");
+  h.start("Good morning!");
+  h.controller.final({...reading("GUESS",1,{phraseId:"interrupted"}),releaseText:"Guess"},true,"continuous");
+  assert.equal(h.jobs.size,0);
+});
+
+test("a committed phrase waiting on a full voice queue retries when a slot opens",async()=>{
+  const h=fixture();
+  let full=true;
+  const accept=h.output.enqueue;
+  h.output.getState=()=>({enabled:true,atCapacity:full,playingId:null,pendingIds:[...h.jobs.keys()]});
+  h.output.enqueue=(id,text,meta)=>!full && accept(id,text,meta);
+  h.controller.final({...reading("ONE",1),releaseText:"One."},false,"continuous");
+  assert.equal(h.jobs.size,0);
+  full=false;
+  h.controller.syncOutput(h.output.getState());
+  await Promise.resolve();
+  h.start("One.");
+  full=true;
+  h.controller.final({...reading("TWO",1,{phraseId:"turn2"}),releaseText:"Two."},false,"continuous");
+  h.controller.pause("turn2");
+  full=false;
+  h.controller.syncOutput(h.output.getState());
+  await Promise.resolve();
+  assert.equal(h.jobs.size,0);
+});
+
+const startupFinal=(h,id,awaitingVoice=true)=>h.controller.final({
+  ...reading(id,1,{phraseId:id}),releaseText:id,awaitingVoice
+},false,"continuous");
+const voiceState=(h,enabled)=>{
+  h.enable(enabled);
+  h.controller.syncOutput({enabled,atCapacity:false,playingId:null,pendingIds:[...h.jobs.keys()]});
+};
+
+test("automatic voice startup plays opted-in completed phrases in order before a new live phrase",async()=>{
+  const h=fixture();
+  voiceState(h,false);
+  startupFinal(h,"Muted",false);
+  startupFinal(h,"First");
+  voiceState(h,false); // In-progress provider setup.
+  startupFinal(h,"Second");
+  assert.equal(h.jobs.size,0);
+  voiceState(h,true);
+  startupFinal(h,"Third"); // A phrase arrives before the ready notification's microtask runs.
+  await Promise.resolve();
+  h.controller.limitMovement(false);
+  assert.deepEqual([...h.jobs.values()].map(j=>j.text),["First","Second","Third"]);
+  for(const text of ["First","Second","Third"])h.start(text);
+});
+
+test("slow startup retains four recent finals and expires before late speech can start",async()=>{
+  const h=fixture();
+  voiceState(h,false);
+  for(const id of ["One","Two","Three","Four","Five"])startupFinal(h,id);
+  voiceState(h,true);
+  await Promise.resolve();
+  assert.deepEqual([...h.jobs.values()].map(j=>j.text),["Two","Three","Four","Five"]);
+  h.tick(4001);
+  assert.ok([...h.jobs.values()].every(job=>!job.meta.valid()));
+  h.controller.limitMovement(true);
+  assert.equal(h.jobs.size,0);
+  voiceState(h,false);
+  startupFinal(h,"Expired");
+  h.tick(9000);
+  voiceState(h,true);
+  await Promise.resolve();
+  assert.equal(h.jobs.size,0);
+});
+
+test("cancelling startup, muting or starting a new session discards pending speech",async()=>{
+  for(const cancel of [h=>h.controller.pause("Pending"),h=>h.controller.pause(),h=>h.controller.reset()]){
+    const h=fixture();
+    voiceState(h,false);
+    startupFinal(h,"Pending");
+    voiceState(h,true);
+    cancel(h);
+    await Promise.resolve();
+    assert.equal(h.jobs.size,0);
+  }
+});
+
+test("a sustained provider backlog keeps only eight recent finals and traces the rest",async()=>{
+  const h=fixture();
+  let full=true;
+  h.output.getState=()=>({enabled:true,atCapacity:full,pendingIds:[...h.jobs.keys()],playingId:null});
+  for(let i=0;i<10;i++)startupFinal(h,"Phrase "+i);
+  const skipped=()=>h.events.filter(e=>e.kind==="audio-skipped").map(e=>e.phraseId);
+  assert.deepEqual(skipped(),["Phrase 0","Phrase 1"]);
+  h.tick(8001);
+  startupFinal(h,"Still current");
+  full=false;
+  h.controller.syncOutput(h.output.getState());
+  await Promise.resolve();
+  assert.equal(skipped().length,10);
+  assert.deepEqual([...h.jobs.values()].map(j=>j.text),["Still current"]);
+});
+
+test("EOF keeps sealed voice reservations and releases a provisional-only turn",()=>{
+  const h=fixture();
+  h.controller.draft(reading("HELLO",1),"continuous");
+  h.controller.draft(reading("HELLO",1.3),"continuous");
+  assert.equal(h.jobs.size,1);
+  h.controller.endPhrase("turn1");
+  assert.equal(h.jobs.size,0);
+  h.controller.final({...reading("NEW",2),releaseText:"New."},false,"continuous");
+  h.controller.endPhrase("turn1");
+  h.start("New.");
+});
+
+test("an unreadable tail drains the committed prefix without retracting unverified words",()=>{
+  for(const alreadyPlayed of [true,false]){
+    const h=fixture();
+    h.controller.final({...reading("HELLO",1),continues:true,releaseText:"Hello"},false,"continuous");
+    if(alreadyPlayed){
+      h.start("Hello");
+      for(const t of [2,2.3])h.controller.draft(reading("THERE",t),"continuous");
+      h.start("THERE");
+    }
+    h.controller.final({...reading("",3),releaseText:"",partialEnd:true},false,"continuous");
+    h.controller.endPhrase("turn1");
+    if(alreadyPlayed)assert.equal(h.jobs.size,0);
+    else h.start("Hello");
+  }
+});
+
+function setDeviceQueue(h,playingId,provider="device") {
+  h.output.getState=()=>({enabled:true,provider,playingId,pendingIds:[...h.jobs.keys()],queued:h.jobs.size});
+}
+
+test("device voice keeps the first word immediate and speaks queued words as one utterance",()=>{
+  const h=fixture();
+  const draft=(text,end)=>h.controller.draft(reading(text,end),"continuous");
+  setDeviceQueue(h,null);
+  draft("You",1);draft("You",1.25);
+  const first=h.start("You");
+  setDeviceQueue(h,first.id);
+  draft("You can",1.5);draft("You can",1.75);
+  const second=[...h.jobs.values()][0];
+  draft("You can only",2);draft("You can only",2.25);
+  assert.equal(second.meta.valid(),false);
+  assert.deepEqual([...h.jobs.values()].map(j=>j.text),["can only"]);
+  releaseContinuous(h,"You can only send this to Mum.");
+  assert.deepEqual([...h.jobs.values()].map(j=>j.text),["can only send this to Mum."]);
+  h.start("can only send this to Mum.");
+  assert.deepEqual(h.heard,["You","You can only send this to Mum."]);
+});
+
+test("device coalescing respects other turns, forecasts, provider choice and the active utterance",()=>{
+  for(const boundary of ["other turn","forecast","provider","idle","in flight"]) {
+    const h=fixture();
+    const context=boundary==="forecast"?"We are going":"Could you pass";
+    for(const t of [1,1.25])h.controller.draft(reading(context,t),"continuous");
+    const old=[...h.jobs.values()];
+    if(boundary==="other turn")startupFinal(h,"Excuse me");
+    setDeviceQueue(h,boundary==="idle"?null:boundary==="in flight"?old[0].id:"speaking",boundary==="provider"?"cloud":"device");
+    const tail=boundary==="forecast"?"to Mum.":"the salt?";
+    releaseContinuous(h,context+" "+tail);
+    const expected=boundary==="forecast"?[context,"to","Mum."]:
+      boundary==="other turn"?[context,"Excuse me",tail]:[context,tail];
+    assert.deepEqual([...h.jobs.values()].map(j=>j.text),expected);
+    assert.ok(old.every(j=>j.meta.valid()));
+  }
+});
+
+test("a capture gap retains sealed and deferred finals while clearing an open draft and its history",async()=>{
+  const h=fixture();
+  startupFinal(h,"Finished.");
+  let full=true;
+  h.output.getState=()=>({enabled:true,playingId:null,atCapacity:full,pendingIds:[...h.jobs.keys()]});
+  startupFinal(h,"Also finished.");
+  full=false;
+  const draft=(text,end)=>h.controller.draft(reading(text,end),"continuous");
+  draft("Hello",1);draft("Hello",1.25);
+  assert.deepEqual([...h.jobs.values()].map(j=>j.text),["Finished.","Also finished.","Hello"]);
+  // Keep one more final deferred until after the gap.
+  full=true;
+  startupFinal(h,"Held by provider.");
+  h.controller.pauseOpen();
+  full=false;
+  h.controller.syncOutput(h.output.getState());
+  await Promise.resolve();
+  draft("Hello",1.5);
+  assert.deepEqual([...h.jobs.values()].map(j=>j.text),["Finished.","Also finished.","Held by provider."]);
+  draft("Hello",1.75);
+  h.start("Hello");
+});
+
+test("a capture gap also retains a committed segment of the current long turn",()=>{
+  const h=fixture();
+  setDeviceQueue(h,"speaking");
+  h.controller.final({...reading("Over here",1),releaseText:"Over here",continues:true},false,"continuous");
+  for(const t of [1.4,1.65])h.controller.draft(reading("Mum",t),"continuous");
+  h.controller.pauseOpen();
+  assert.deepEqual([...h.jobs.values()].map(j=>j.text),["Over here"]);
+});

@@ -67,11 +67,49 @@ export function selectVisualReading(raw, hypotheses, corpus) {
       visualGain:winner.h.visualLogScore-original.visualLogScore,languageGain:winner.language}};
 }
 
+// Rerank only complete word sequences supported by the visual beam. Each
+// context gives a small bonus to observed continuations; an unknown context
+// contributes nothing. Cap the whole contextual advantage at two log units.
+export function continuousVisualCandidate(raw, hypotheses, corpus) {
+  if (!raw.text || !hypotheses[0]?.text) return null;
+  const valid=hypotheses.filter(h=>h.text && !h.text.includes("�") && Number.isFinite(h.visualLogScore));
+  if (!valid.length) return null;
+  const leader=valid[0];
+  function evidence(candidate) {
+    const words=normal(candidate.text).match(/[a-z0-9']+/g)||[];
+    // A length cost offsets repeated opportunities to accumulate context
+    // bonuses simply by inserting another word.
+    let context=-0.5*words.length;
+    for (let i=1; i<words.length; i++) {
+      const row=(i>1 && corpus?.two.get(words[i-2]+" "+words[i-1])) || corpus?.one.get(words[i-1]);
+      const count=row?.counts.get(words[i]);
+      if (count) context+=Math.min(2,Math.max(0,Math.log(50*count/row.total)));
+    }
+    const protectedWords=words.filter(w=>/^\d|n't$/.test(w) ||
+      /^(no|not|never|cannot|none|zero|one|two|three|four|five|six|seven|eight|nine|ten)$/.test(w)).join(" ");
+    return {context,protectedWords};
+  }
+  let winner=leader;
+  if (corpus) {
+    const baseline=evidence(leader);
+    let best=leader.visualLogScore;
+    for (const candidate of valid.slice(1)) {
+      if (candidate.visualLogScore+2<=best) continue;
+      const next=evidence(candidate);
+      if (next.protectedWords!==baseline.protectedWords) continue;
+      const adjusted=candidate.visualLogScore+Math.min(2,next.context-baseline.context);
+      if (adjusted>best) {best=adjusted;winner=candidate;}
+    }
+  }
+  return {text:winner.text,words:winner.text===raw.text?raw.words:winner.words};
+}
+
 export async function decodeVisualWindow(values,dims,tokens,{alternatives=false,rerank=false,corpus}={}) {
   const raw=decodeCTC(values,dims,tokens);
   if (!alternatives && !rerank) return raw;
   const hypotheses=decodeAlternatives(values,tokens,{exact:rerank});
   if (!rerank) return {...raw,hypotheses};
   const local=corpus===undefined ? await loadConversationCorpus().catch(()=>null) : corpus;
-  return selectVisualReading(raw,hypotheses,local);
+  const reading=selectVisualReading(raw,hypotheses,local);
+  return {...reading,continuousCandidate:continuousVisualCandidate(raw,hypotheses,local)};
 }

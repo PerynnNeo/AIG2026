@@ -1,14 +1,27 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {alignmentLogScore} from "../public/live-ctc.js";
-import {selectVisualReading,decodeVisualWindow} from "../public/visual-decode.js";
+import {continuousVisualCandidate,selectVisualReading,decodeVisualWindow} from "../public/visual-decode.js";
 import {readConversationCorpus} from "../public/conversation-corpus.js";
-import {VOCAB} from "../public/sentence-signal.js";
+import {SIDE,VOCAB} from "../public/sentence-signal.js";
+import {handleReaderMessage} from "../public/sentence-worker.js";
 import {finalCaptionDisposition} from "../public/live-final-review.js";
 
 const h=(text, visualLogScore)=>({text,visualLogScore,
   words:text.split(" ").filter(Boolean).map((text,i)=>({text,start:i/5,end:i/5+.04,score:.8}))});
 const corpus=readConversationCorpus({format:1,one:{take:[100,{the:83,a:10}]},two:{}});
+test("continuous selection uses observed context on close visual candidates, with a bounded effect",()=>{
+  const context=readConversationCorpus({format:1,one:{take:[100,{care:80}]},two:{}});
+  const raw=h("TAKE CHAIR",-1),care=h("TAKE CARE",-1.4);
+  assert.equal(continuousVisualCandidate(raw,[raw,care],context).text,"TAKE CARE");
+  assert.equal(continuousVisualCandidate(raw,[raw,care],null).words,raw.words);
+  assert.equal(continuousVisualCandidate(raw,[raw,{...care,visualLogScore:-4}],context).text,raw.text);
+  assert.equal(continuousVisualCandidate(h("",-1),[care],context),null);
+  const neg=h("TAKE NO CARE",-1),count=h("TAKE FOUR CARE",-1);
+  for(const protectedReading of [neg,count]){
+    assert.equal(continuousVisualCandidate(protectedReading,[protectedReading,care],context).text,protectedReading.text);
+  }
+});
 test("exact CTC score sums valid alignments, including blanks between repeated tokens",()=>{
   // Enumerate every three-frame toy path. ID 0 and the last ID are separators.
   const rows=[[.1,.6,.2,.1],[.4,.3,.2,.1],[.1,.5,.3,.1]];
@@ -67,4 +80,24 @@ test("normal Live decoder selects using real CTC alignment mass with synthetic t
   assert.equal(selected.hypotheses[0].text,"A");
   assert.equal(selected.selection.status,"selected");
   assert.equal(selected.text,"A");
+});
+
+test("native and browser inference both return the timed continuous choice to Live",async()=>{
+  const tokens=Array(VOCAB).fill("<unk>");tokens[1]="▁MUM";
+  const data=new Float32Array(2*VOCAB).fill(-30);
+  data[1]=0;data[VOCAB]=0;
+  const output={data,dims:[2,VOCAB],dispose(){}};
+  const message={type:"decode",id:1,pixels:new ArrayBuffer(2*SIDE*SIDE),count:2,rerank:true};
+  const wasm={
+    session:{run:async()=>({log_probs:output})},
+    ort:{Tensor:class {dispose(){}}}
+  };
+  for(const [backend,reader] of [["native",{infer:async()=>output}],["wasm",wasm]]){
+    let last;
+    await handleReaderMessage(message,event=>{last=event;},async()=>({...reader,tokens,runtimeInfo:{backend}}));
+    assert.equal(last.type,"result");
+    assert.equal(last.value.runtimeInfo.backend,backend);
+    assert.equal(last.value.continuousCandidate.text,"MUM");
+    assert.equal(last.value.continuousCandidate.words[0].start,0);
+  }
 });

@@ -116,8 +116,8 @@ test('cloud release plays only in activated Audience; invalid words and private 
   assert.equal(requests.length,0);
   const inputEndedAt=performance.now();
   out.enqueue('yes','approved words',{valid:()=>true,phraseId:17,jobId:'unit-4',revision:3,endedAt:inputEndedAt}); await settled();
-  assert.deepEqual(requests.map(r=>r[0]),['/api/voice/status','/api/voice/speak']);
-  assert.deepEqual(JSON.parse(requests[1][1]),{text:'approved words'});
+  assert.deepEqual(requests.map(r=>r[0]),['/api/voice/speak']);
+  assert.deepEqual(JSON.parse(requests[0][1]),{text:'approved words'});
   const seq=b.sent.at(-1).seq;
   const childStart=performance.now()-1;
   b.receive({type:'buffered',seq});

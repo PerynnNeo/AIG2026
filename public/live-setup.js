@@ -20,7 +20,7 @@ function referenceStore(mode, action) {
     };
   });
 }
-export function bindVoiceSetup(output) {
+export function bindVoiceSetup(output,{onMute=()=>{}}={}) {
   const note = (text, isError=false) => {
     el("voice-note").textContent = text;
     el("voice-note").classList.toggle("error", isError);
@@ -29,22 +29,44 @@ export function bindVoiceSetup(output) {
     el("route-note").textContent = text;
     el("route-note").classList.toggle("error", isError);
   };
-  let liveFile=null, selection=0, previewing=false, activating=false, picking=false;
+  let liveFile=null, loadingReference=null, selection=0, previewing=false, activating=false, picking=false;
+  const choiceKey=rentakStorageKey("silent-speech.live.voice-choice.v1");
+  let choice=null;
+  try {
+    const saved=localStorage.getItem(choiceKey);
+    if(["local","device","cloud","captions"].includes(saved))choice=saved;
+  } catch { /* The choice still applies in this tab. */ }
+  let sessionActive=false, ownsVoice=false, starting=false, waitingForDevice=false, startVersion=0;
   const cloud = bindCloudVoice(output, note);
+  function rememberChoice(provider){
+    choice=provider;
+    try{localStorage.setItem(choiceKey,provider);}catch{ /* Storage can be disabled. */ }
+  }
+  function liveVoiceStatus(message=""){
+    const field=el("live-voice-status");
+    if(field){field.textContent=message;field.hidden=!message;}
+  }
+  function cancelStart(discardPending=false){
+    startVersion++;
+    starting=false;
+    waitingForDevice=false;
+    if(discardPending)onMute();
+  }
   function render(s=output.getState()) {
-    el("voice-provider").value = s.provider;
-    el("local-settings").hidden = s.provider !== "local";
-    el("device-settings").hidden = s.provider !== "device";
-    el("cloud-settings").hidden = s.provider !== "cloud";
+    const shown=choice==="captions"?"captions":s.provider;
+    el("voice-provider").value = shown;
+    el("local-settings").hidden = shown !== "local";
+    el("device-settings").hidden = shown !== "device";
+    el("cloud-settings").hidden = shown !== "cloud";
     el("room-route").hidden = !s.audienceOpen;
     el("call-route").textContent = s.audienceOpen ? "Focus Audience tab" : "Open call tab";
     if (s.audienceOpen) route(s.audienceArmed ? "Audience tab connected and ready for audio." : "In the Audience tab, select Enable audio.");
 
     el("voice-toggle").setAttribute("aria-pressed",String(s.enabled));
-    el("voice-mode").textContent=s.enabled?"Stop voice":"Enable voice";
-    el("enable").textContent=s.enabled?"Turn off automatic voice":"Enable automatic voice";
-    el("enable").disabled=!s.providerReady||picking||(activating&&!s.enabled);
-    el("test-voice").disabled=!s.providerReady||picking||previewing||activating;
+    el("voice-mode").textContent=s.enabled?"Stop voice":starting?"Mute voice startup":"Enable voice";
+    el("enable").textContent=s.enabled||starting?"Turn off automatic voice":"Enable automatic voice";
+    el("enable").disabled=!starting&&(!s.providerReady||picking||(activating&&!s.enabled));
+    el("test-voice").disabled=shown==="captions"||!s.providerReady||picking||previewing||activating;
     el("remember").disabled=!s.hasReference||picking;
     el("forget").hidden=!s.hasReference;
     el("ref").disabled=!el("voice-consent").checked||picking;
@@ -68,23 +90,89 @@ export function bindVoiceSetup(output) {
     if(!el("settings").open)el("settings").showModal();
     fillOutputs();
   }
+  async function enableReadyVoice(){
+    await output.setEnabled(true);
+    if(output.getState().provider==="local" && !output.getState().prepared)await output.prepareVoice();
+    if(output.getState().enabled)note("Voice ready. Released words will play automatically.");
+  }
+  async function enableForSession(version){
+    if(version!==startVersion || !starting)return;
+    waitingForDevice=false;
+    try{
+      await enableReadyVoice();
+      if(version===startVersion)liveVoiceStatus();
+    }catch(error){
+      if(version===startVersion && error.name!=="AbortError"){
+        output.stop();note(error.message,true);liveVoiceStatus(error.message);
+      }
+      if(version===startVersion)onMute();
+    }finally{if(version===startVersion){starting=false;render();}}
+  }
+  async function startSession(statusCheck){
+    cancelStart(starting);
+    sessionActive=true;
+    const before=output.getState();
+    if(choice==="captions" || before.enabled)return;
+    const version=startVersion;
+    ownsVoice=true;starting=true;render();
+    try{
+      // Begin unlocking audio in the Start button's user gesture. A saved
+      // recording, the device voice list or a cloud status may arrive later.
+      await Promise.all([before.audienceOpen?undefined:output.arm(),restoreRecording,loadingReference]);
+      if(version!==startVersion)return;
+      const provider=choice || (output.getState().hasReference?"local":"device");
+      output.selectProvider(provider);
+      if(provider==="cloud"&&!output.getState().cloudReady)await (statusCheck||cloud.refresh());
+      if(version!==startVersion)return;
+      if(!output.getState().providerReady){
+        if(provider==="device" && window.speechSynthesis){
+          waitingForDevice=true;
+          liveVoiceStatus("Waiting for an installed voice. Captions are available.");
+        }else{
+          starting=false;
+          onMute();
+          liveVoiceStatus("The selected voice is unavailable. Use captions or choose a voice in setup.");
+        }
+        render();return;
+      }
+      await enableForSession(version);
+    }catch(error){
+      if(version!==startVersion)return;
+      starting=false;onMute();render();
+      if(error.name!=="AbortError"){liveVoiceStatus(error.message);note(error.message,true);}
+    }
+  }
+  function endSession({drain=false}={}){
+    sessionActive=false;
+    // EOF can arrive before the installed voices are discovered. Let an
+    // authorized startup finish so its already sealed audio can drain.
+    if(drain && starting)return;
+    cancelStart(!drain);
+    if(ownsVoice && !drain)output.stop();
+    ownsVoice=false;liveVoiceStatus();render();
+  }
   async function toggle(){
     const before=output.getState();
-    if(before.enabled){output.stop();note("Automatic voice is off.");return;}
-    if(!before.providerReady){open();note("Choose an available voice before enabling automatic speech.");return;}
+    if(before.enabled||starting){
+      cancelStart(true);rememberChoice("captions");output.stop();render();
+      liveVoiceStatus();note("Automatic voice is off.");return;
+    }
+    if(choice==="captions"){
+      const provider=before.provider==="local"&&!before.hasReference?"device":before.provider;
+      rememberChoice(provider);output.selectProvider(provider);
+    }
+    if(!output.getState().providerReady){open();note("Choose an available voice before enabling automatic speech.");return;}
     if(activating)return;
     activating=true;render();
     try {
-      await output.setEnabled(true);
-      note(before.provider === "local" ? "Preparing the personal voice on this device." : "Enabling the selected voice.");
-      if(before.provider === "local" && !output.getState().prepared)await output.prepareVoice();
-      if(output.getState().enabled)note("Voice ready. Released words will play automatically.");
+      await enableReadyVoice();liveVoiceStatus();
     }catch(e){
       if(e.name!=="AbortError"){output.stop();note(e.message,true);}
     }finally{activating=false;render();}
   }
   async function forget(){
-    selection++;picking=false;liveFile=null;el("ref").value="";el("remember").checked=false;
+    if(output.getState().provider==="local")cancelStart(true);
+    selection++;picking=false;loadingReference=null;liveFile=null;el("ref").value="";el("remember").checked=false;
     output.clearReference();render();
     try{await referenceStore("readwrite",s=>s.delete("voice"));note("Voice removed from this session and this device.");}
     catch{note("Current voice cleared. This browser could not update its saved recording.",true);}
@@ -98,20 +186,29 @@ export function bindVoiceSetup(output) {
     const chosen = voices.find(v=>v.voiceURI===current) || voices.find(v=>v.lang.startsWith("en")) || voices[0];
     if (chosen) select.value = chosen.voiceURI;
     render();
+    if(waitingForDevice && chosen && output.getState().provider==="device")void enableForSession(startVersion);
   }
   el("voice-provider").onchange = async event => {
     const provider = event.target.value;
+    cancelStart(true);rememberChoice(provider);liveVoiceStatus();
+    if(provider==="captions"){output.stop();render();note("Captions only.");return;}
     output.selectProvider(provider);
     if (provider === "device") refreshDevices();
-    if (provider === "cloud") await cloud.refresh();
+    const check=provider==="cloud"?cloud.refresh():null;
+    if(sessionActive){void startSession(check);return;}
+    if(check)await check;
     note("Preview the selected voice or enable automatic speech.");
   };
   el("cloud-disconnect").onclick = () => {
+    cancelStart(true);rememberChoice("local");
     output.selectProvider("local");
     cloud.disconnect();
     note("Cloud voice disconnected from playback. You can reconnect or delete a personal clone in ElevenLabs settings.");
   };
-  el("device-speaker").onchange = event => output.setDeviceVoice(event.target.value);
+  el("device-speaker").onchange = event => {
+    output.setDeviceVoice(event.target.value);
+    if(sessionActive && choice!=="captions")void startSession();
+  };
   window.speechSynthesis?.addEventListener?.("voiceschanged",refreshDevices);
   function callTab() {
     try { output.openAudience(); }
@@ -126,16 +223,23 @@ export function bindVoiceSetup(output) {
   el("ref").onchange=async event=>{
     const file=event.target.files[0];event.target.value="";if(!file||!el("voice-consent").checked)return;
     const token=++selection;
+    rememberChoice("local");
     const remember=el("remember").checked;
     picking=true;render();
     try{
-      const prepared = await output.setReference(file);
+      loadingReference=output.setReference(file);
+      const prepared = await loadingReference;
       if(token!==selection)return;
       liveFile=prepared.recording;
       if(remember)await referenceStore("readwrite",s=>s.put({format:"pcm24k-v1",audio:liveFile},"voice"));
       note("Recording ready. Test your voice or enable automatic speech.");
     }catch(e){if(token===selection&&e.name!=="AbortError")note(e.message,true);}
-    finally{if(token===selection){picking=false;render();}}
+    finally{
+      if(token===selection){
+        loadingReference=null;picking=false;render();
+        if(sessionActive&&choice==="local"&&!starting&&output.getState().providerReady)void startSession();
+      }
+    }
   };
   el("remember").onchange=async event=>{
     const wanted=event.target.checked;
@@ -164,7 +268,7 @@ export function bindVoiceSetup(output) {
     try{await output.requestOutput();await fillOutputs();route("Output selected. Play a test tone to check it.");}
     catch(e){route(e.message,true);}
   };
-  (async()=>{
+  const restoreRecording=(async()=>{
     const token=selection;
     try{
       const saved=await referenceStore("readonly",s=>s.get("voice"));
@@ -181,9 +285,12 @@ export function bindVoiceSetup(output) {
     }catch(e){if(token===selection&&picking)note("The saved recording could not be restored. Choose it again.",true);}
     finally{if(token===selection){picking=false;render();}}
   })();
+  if(choice && choice!=="captions")output.selectProvider(choice);
+  if(choice==="cloud")void cloud.refresh();
+  refreshDevices();
   render();
   if (location.hash === "#voice-setup") open();
   window.addEventListener("hashchange", () => { if (location.hash === "#voice-setup") open(); });
-  return {open,render,note};
+  return {open,render,note,startSession,endSession,awaitingVoice:()=>starting&&!output.getState().enabled};
 }
 

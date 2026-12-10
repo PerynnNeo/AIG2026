@@ -101,6 +101,7 @@ def main():
         page.route(re.compile(r"/live-output\.js$"),lambda route:route.fulfill(content_type="text/javascript",body=OUTPUT))
         page.route("**/__eval/*",lambda route:route.fulfill(path=files[route.request.url.rsplit("/",1)[1]]))
         page.goto(args.origin+"/live.html")
+        page.select_option("#predictive-enabled","final")
         page.locator("#start").click()
         page.wait_for_function("typeof window.deliverWindow==='function'")
         summary=page.evaluate(CHECK,{"cases":cases})

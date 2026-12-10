@@ -46,7 +46,7 @@ export function createWindowDecoder(){
       const value=await evaluate();
       if(token!==generation||!value)return null;
       previous=job.kind==="final"?null:{id:job.id,frames:job.frames,
-        alternatives:!!value.result.hypotheses?.length,value};
+        alternatives:alternatives && !!value.result.hypotheses?.length,value};
       return value;
     }
   };
@@ -201,7 +201,7 @@ export function createLiveReader(options){
   });
 }
 
-function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=()=>false,
+function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=()=>false,continuousReading=()=>false,
   phrasePause=()=>DEFAULT_PHRASE_PAUSE,onStatus=()=>{},onFrame=()=>{},onDetailHold=()=>{},
   onDraft=()=>{},onFinal=()=>{},onBlankReading,needsBlankReading=()=>true,onPhraseStart=()=>{},onPhraseEnd=()=>{},onDrop=()=>{}},deps){
   if(!video)throw new TypeError("A video element is required for the live reader.");
@@ -398,8 +398,9 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
   function readFinal(job,result,quality){
     const first=job.frames[0],last=job.frames.at(-1);
     let words=absoluteWords(result,first.t,last.t),frames=job.frames,start=first.t,conflict=false;
-    let privateWords=result.reviewCandidate
-      ? absoluteWords(result.reviewCandidate,first.t,last.t).map(w=>({...w,privateOnly:true})) : words;
+    const preferred=(continuousReading() && result.continuousCandidate)||result.reviewCandidate;
+    let privateWords=preferred
+      ? absoluteWords(preferred,first.t,last.t).map(w=>({...w,privateOnly:true})) : words;
     if(job.standalone&&!pendingWindow){job.rawClipText=result.text;job.alternateTexts=wholeClipChoices(result);}
     const alternatives=(result.hypotheses||[]).map(h=>({...h,words:absoluteWords(h,first.t,last.t)}));
     let review=reviewFinalAlternatives(privateWords,alternatives,first.t,last.t);
@@ -499,7 +500,7 @@ function makeReader({video,deferCamera=()=>false,rewindReplay,needsAlternatives=
     onDraft({text:textOf(words),words,hypotheses,start:Math.max(start,lastCommitted),windowStart:start,end,
       onsetWall:active.onsetWall,detailHold:!!active.detailHold,evidenceOnly:end-active.onset<0.32,captureWall,ageMs:Math.max(0,newWall-captureWall),coverage:q.coverage,fps:q.fps,
       timing:job.timing,decodeCount,runtimeInfo,
-      moving:job.kind==="draft" && active.lastMotion>=end-0.3, motionFresh:job.kind==="draft" && newWall-active.lastMotionWall<300,
+      endpoint:job.kind==="endpoint",moving:job.kind==="draft" && active.lastMotion>=end-0.3, motionFresh:job.kind==="draft" && newWall-active.lastMotionWall<300,
       phraseId:job.id,inferenceMs:Number(result.elapsed)||0,provisional:true});
   }
   async function pump(){

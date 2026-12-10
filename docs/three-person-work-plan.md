@@ -13,12 +13,12 @@ Each person can start from the current `main` in their own branch and open a dra
 
 ## B · Live recognition and one-word repair
 
-**Deliverable.** Recover a familiar phrase when the general reader goes blank, and let a speaker repair one disputed word without restarting the sentence.
+**Deliverable.** Speak continuously from the first Start click, recover familiar phrases when the general reader goes blank, and let a speaker repair one word after the listener hears it.
 
-- **Start here.** Use fixture examples from `scripts/verify-account-learning.py` to exercise a valid mouth movement with a blank general reading. Let the personal matcher offer a private suggestion for that interval. Include stillness and unrelated movements in the test. This works before A adds custom phrases.
-- **Then build the correction.** For “Could you pass that to Mum?”, preserve the agreed words and offer a one-word replacement inline. A typed replacement is the first milestone. Add re-mouthing the selected word as a follow-up. Keep the draft private until the user releases it. Never replay a prefix that has already been heard.
+- **Check hands-free release.** Use the existing account examples in `scripts/verify-account-learning.py` to test a familiar movement with a blank general reading. With personalization on, a supported personal match should play automatically. Include stillness and unrelated movements in the test.
+- **Check a correction.** For “Could you pass that to Mum?”, listen to the agreed opening while continuing to mouth the sentence. A name needs visual evidence. An optional inline repair can replace a word by typing or re-mouthing it. Keep the repair draft private while editing and play the correction once.
 - **Own** `public/live-vision.js`, `public/live.js`, `public/live.html`, `public/live.css` and the Live recognition tests. B and C share the [output queue](../public/live-output.js) contract. B supplies the phrase ID and revision and cancels stale jobs by ID. C handles playback and cancellation.
-- **Ready for review when** the saved-phrase fixture works on a blank reading, an unrelated movement produces no public audio, one disputed word can be corrected, and “hello my … name is” across a short pause still produces one history entry. Start with `python scripts/verify-manual.py` and `python scripts/verify-account-learning.py`.
+- **Ready for review when** the saved-phrase fixture speaks hands-free on a blank reading, an unrelated movement with no visual words produces no public audio, one disputed word can be corrected, and “hello my … name is” across a short pause still produces one history entry. Run `python scripts/verify-voice-start.py`, `python scripts/verify-account-learning.py` and `python scripts/verify-manual.py`.
 
 ## C · Cloned voice playback and listener timing
 

@@ -2,7 +2,7 @@
 
 Rentak keeps a greedy transcript and searches for alternative token sequences from the same visual model output. The prefix search keeps eight candidates and expands eight symbols per frame, plus the final symbol of each prefix. Each surviving sequence and the greedy sequence then receive a full CTC alignment score. A text can appear in several tokenizations. Their probability masses are summed.
 
-The local Taskmaster conversation model can adjust the score of a visually plausible grammatical substitution by up to 0.65 natural-log units per word and 1.0 for the whole reading. The selector allows up to two aligned changes drawn from a small set of grammatical words. Near ties, additions, deletions, and changes outside that set require confirmation. A leading visual alternative can appear privately for review. The original words remain available. Cal Hacks' Silent Voice combined visual, muscular and conversational evidence. Rentak's webcam decoder uses visual evidence and bounded local word counts. [Silent Voice team report](https://thaimtl.github.io/cal-hacks-13/) · [Taskmaster attribution](../public/conversation-model-notice.md)
+In the optional review modes, the local Taskmaster conversation model can adjust the score of a visually plausible grammatical substitution by up to 0.65 natural-log units per word and 1.0 for the whole reading. The selector allows up to two aligned changes drawn from a small set of grammatical words. Near ties, additions, deletions, and changes outside that set require confirmation in those modes. The default Continuous speech policy is evaluated separately below. Cal Hacks' Silent Voice combined visual, muscular and conversational evidence. Rentak's webcam decoder uses visual evidence and bounded local word counts. [Silent Voice team report](https://thaimtl.github.io/cal-hacks-13/) · [Taskmaster attribution](../public/conversation-model-notice.md)
 
 ## Paired real-video results
 
@@ -24,7 +24,20 @@ A separate Chromium check loaded all 48 cached grids into the production decoder
 
 A follow-up private-ranking experiment used the same 48 clips to test a single grammatical insertion, deletion or substitution within 1.25 visual log units of the leading candidate. The policy scored context transitions on each side of the edit, capped the language bonus at 0.75 and required the winner to lead by 0.20. Of 22 eligible comparisons, two had retained corpus evidence on both readings and both received equal contextual scores. The experiment changed zero captions and left private WER at 138/358. It was excluded from the shipped decoder.
 
-## Reproduce
+## Continuous speech candidate and decoder cost
+
+Continuous speech selects among the eight-prefix visual beam’s nonempty readings. A close alternative can receive up to two log units of relative support from the existing Taskmaster word counts and a word insertion cost. The contextual score preserves the leading reading’s explicit negation and common number tokens. The original greedy text and review alternatives remain available for correction.
+
+We chose the contextual adjustment on rows 0–23, then evaluated the fixed policy on the separate 24–47 split. The reference is the private caption from commit `d4c3e21`. Counts below apply to one full-clip decode on cached model output. Streaming windows, mouth tracking, and listener audio require their own measurements.
+
+| Source rows | Reference words | Previous private caption | Continuous candidate | Clips with fewer / more errors |
+| --- | ---: | ---: | ---: | ---: |
+| Development, 0–23 | 164 | 61 errors (37.20%) | 59 errors (35.98%) | 2 / 0 |
+| Held-out, 24–47 | 194 | 77 errors (39.69%) | 77 errors (39.69%) | 3 / 3 |
+
+The decoder now skips low-scoring symbols when filling its shortlist, copies candidate paths only after beam pruning, and computes exact CTC alignment scores once per shared token prefix. All 48 clips produced identical visual hypothesis lists, including words, emission times and scores. A paired Node run loaded the score grids into memory, alternated old/new order by clip and pass, and measured five passes per clip after warmup. On the held-out set the median JavaScript decode fell from **19.89 to 14.91 ms** and the 95th percentile from **70.39 to 54.32 ms**. Development medians were 18.28 and 14.42 ms. These timings exclude model inference and playback.
+
+The offline comparison below now reports `continuousErrors` and `continuousWerPct` alongside the original metrics.
 
 ### Private captions at conversation speed
 
@@ -42,9 +55,13 @@ The default preview displayed the correct opening word at some point on 11/16 cl
 
 ### Full-face replay and voice
 
-In a separate check, the installed Edge browser played four full-face recordings through the ordinary local file picker on the running server, including real face detection. The final run used the default private preview, stable-word release and a muted installed Windows voice. First captions appeared 0.60–0.83 s after detected movement (median 0.65 s). All four finished transcripts contained errors. Zero of the four produced a playback-start event through 1.8 s after the session finished. File end explicitly seals the last phrase, so its finalization time cannot estimate the natural pause delay on a webcam. To run this check, pass `--full-face path/to/refs.json --url http://127.0.0.1:3000/live.html --browser msedge --device-speech` to the caption benchmark. The JSON maps browser-playable video filenames to their reference text. The original MPEG-4 Part 2 video was converted to muted VP8 WebM for playback. [Full-face source clips](https://github.com/filby89/spectre/tree/0b339a8486ab0869466d145628be03c56eb6c2b9/samples/LRS3)
+In an earlier check, the installed Edge browser played four full-face recordings through the ordinary local file picker on the running server, including real face detection. That run used the default private preview, stable-word release and a muted installed Windows voice. First captions appeared 0.60–0.83 s after detected movement (median 0.65 s). All four finished transcripts contained errors. Zero of the four produced a playback-start event through 1.8 s after the session finished. File end explicitly seals the last phrase, so its finalization time cannot estimate the natural pause delay on a webcam. To run this check, pass `--full-face path/to/refs.json --url http://127.0.0.1:3000/live.html --browser msedge --device-speech --release-mode incremental` to the caption benchmark. The JSON maps browser-playable video filenames to their reference text. The original MPEG-4 Part 2 video was converted to muted VP8 WebM for playback. [Full-face source clips](https://github.com/filby89/spectre/tree/0b339a8486ab0869466d145628be03c56eb6c2b9/samples/LRS3)
 
-### Offline decoder comparison
+We replayed the same four clips on the native CPU reader to compare automatic playback. The previous stable-word mode at `d4c3e21` produced 0/4 playback starts. With the final Continuous speech build, the installed Windows voice started on 4/4 clips without phrase confirmation. From the first detected mouth movement, the four first playback starts were **2.00, 0.93, 1.57 and 0.85 seconds** (median **1.25 seconds**). On two clips the voice spoke the opening words and queued the remainder separately. The utterances that reached device playback covered the entire final transcript on all four clips. One final transcript matched its reference and three contained word errors.
+
+Earlier Continuous speech runs varied. One recorded 4/4 starts with a 2.49-second median. Another recorded 2/4 in the observation window, including one failed capture and one final caption without an observed playback start. All comparisons use the same 1.8-second observation after capture ends. The final benchmark also waits for queued audio to finish before starting another clip. These are muted local playback events for naturally spoken footage replayed in real time. Silent articulation and remote listener timing require separate measurements. Run the full-face command above with `--release-mode continuous` for the new default.
+
+## Reproduce the offline decoder comparison
 
 Use the repository's native reader setup to install the pinned model and ONNX Runtime. The extraction script also uses Python 3.11+, requests, NumPy and PyArrow. Run these commands from the repository root on Windows. Crops, grids, timings and per-clip error counts go in the ignored local `.rentak/eval` folder.
 
