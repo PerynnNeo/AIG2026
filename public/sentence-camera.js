@@ -113,8 +113,20 @@ export class SentenceCamera{
     if(Number.isFinite(v.duration)&&(v.duration>MAX_SECONDS+0.05||v.duration<0.65))throw Error("Choose a single sentence between 0.65 and 12 seconds long.");
     v.currentTime=0;
   }
+  trackFrame(tracker){
+    const v=this.video;
+    const scale=Math.min(1,384/Math.max(v.videoWidth,v.videoHeight));
+    const w=Math.round(v.videoWidth*scale),h=Math.round(v.videoHeight*scale);
+    if(this.canvas.width!==w)this.canvas.width=w;
+    if(this.canvas.height!==h)this.canvas.height=h;
+    this.ctx.drawImage(v,0,0,w,h);
+    lastTimestamp=Math.max(performance.now(),lastTimestamp+0.1);
+    const faces=tracker.detector.detectForVideo(this.canvas,lastTimestamp).detections;
+    const pts=faces.length===1?getPoints(faces[0],w,h,v.videoWidth,v.videoHeight):null;
+    return {w,h,pts,multi:faces.length>1};
+  }
   async collect(tracker,onProgress,fromFile,readSample){
-    const v=this.video,frames=[];let id=null,watchdog,wallTimer,t0,tracked=0,previous=-1,w=0,h=0,finished=false;
+    const v=this.video,frames=[];let id=null,watchdog,wallTimer,t0,tracked=0,previous=-1,finished=false;
     const native=typeof v.requestVideoFrameCallback==="function";
     if(!fromFile&&!this.stream)throw Error("Start the webcam before recording a sentence.");
     return new Promise((resolve,reject)=>{
@@ -146,20 +158,12 @@ export class SentenceCamera{
             return;
           }
           previous=t;lastFrame=performance.now();
-          if(!w){
-            const scale=Math.min(1,384/Math.max(v.videoWidth,v.videoHeight));
-            w=Math.round(v.videoWidth*scale);h=Math.round(v.videoHeight*scale);
-            this.canvas.width=w;this.canvas.height=h;
-          }
-          this.ctx.drawImage(v,0,0,w,h);
-          lastTimestamp=Math.max(performance.now(),lastTimestamp+0.1);
-          const faces=tracker.detector.detectForVideo(this.canvas,lastTimestamp).detections;
-          const pts=faces.length===1?getPoints(faces[0],w,h,v.videoWidth,v.videoHeight):null;
+          const {w,h,pts,multi}=this.trackFrame(tracker);
           const sample=readSample?readSample(v,w,h,pts,tracker.landmarks):
             readRehearsalFrame(v,this.ctx,this.detailContext,pts,tracker.landmarks);
-          frames.push({pts,multi:faces.length>1,...sample,t:t-t0});
+          frames.push({pts,multi,...sample,t:t-t0});
           if(pts)tracked++;
-          if(frames.length===1||frames.length%4===0)onProgress({seconds:t-t0,frames:frames.length,tracked,pts,w,h});
+          if(frames.length===1||frames.length%4===0)onProgress({seconds:t-t0,frames:frames.length,tracked,pts,w,h,multi,sample});
           schedule();
         }catch(e){settle(e);}
       };

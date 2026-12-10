@@ -1,0 +1,11 @@
+.voice-setup header {padding:12px clamp(18px,5vw,72px)}
+.voice-setup .brand {display:inline-flex;min-height:44px;gap:7px;font-size:1rem}
+.voice-setup main {
+  display:flex;flex-direction:column;align-items:center;text-align:center;
+  width:min(calc(100% - 40px),400px);margin:auto;padding:clamp(24px,8vh,80px) 0 36px;
+}
+.voice-illustration {border-radius:50%;width:clamp(112px,19vh,164px);height:auto}
+.voice-setup h1 {font-size:clamp(2rem,5vw,3rem);margin:28px 0 0}
+.voice-setup main p {color:var(--muted);line-height:1.5;max-width:32ch;margin:12px 0 30px}
+.voice-setup #open-voice-settings {width:min(100%,320px);min-height:48px;border-radius:99px;background:#142e55}
+.voice-setup #continue-without-clone {display:inline-flex;align-items:center;min-height:44px;margin-top:6px;color:#425371}

@@ -157,8 +157,11 @@ function trainingPanel(){
     (!persistent && !calibrationSamples.length?" · this tab only":"")+(calibrationError?" · "+calibrationError:"");
   el("training-state").textContent=learnEnabled()?"On":"Off";
 }
+function defaultLearningEnabled(){
+  return calibrationMode==="calibrated" || calibrationSamples.filter(s=>s.id.startsWith("personal-")).length>=2;
+}
 function loadLearningPreference(){
-  let enabled=calibrationMode==="calibrated";
+  let enabled=defaultLearningEnabled();
   try{const pref=localStorage.getItem(prefKey);if(pref!==null)enabled=pref==="true";}catch{}
   el("learn-opt").checked=enabled;
 }
@@ -199,8 +202,10 @@ async function refreshCalibration(){
   try{
     const {samples,account:owner}=await accountExamples();
     if(request!==calibrationRequest)return;
+    const previousDefault=defaultLearningEnabled();
     learner.setCalibration(samples);calibrationSamples=samples;calibrationError="";
-    if(owner.mode!==calibrationMode){calibrationMode=owner.mode;loadLearningPreference();}
+    calibrationMode=owner.mode;
+    if(previousDefault!==defaultLearningEnabled())loadLearningPreference();
   }catch{
     if(request!==calibrationRequest)return;
     learner.setCalibration([]);calibrationSamples=[];calibrationError="Couldn’t load account examples";
@@ -327,7 +332,7 @@ function createCard(r){
   if(!typed){
   const summary=document.createElement("summary");summary.textContent="Recognition evidence";
   const raw=document.createElement("p"),wordScores=document.createElement("p"),measure=document.createElement("p");
-  raw.textContent="Original reader output · "+r.raw;
+  raw.textContent="Original reader output · "+(r.raw||"No words");
   wordScores.textContent=(r.words||[]).map(w=>w.text+" "+span(w.start)+"–"+span(w.end)+" s ("+(Number.isFinite(w.score)?Math.round(w.score*100)+"%":"—")+")").join(" · ");
   const detail=Number.isFinite(r.cropWidth)?" · narrowest mouth crop "+Math.round(r.cropWidth)+" source pixels":"";
   measure.textContent="Frame coverage "+(Number.isFinite(r.coverage)?Math.round(r.coverage*100)+"%":"unavailable")+detail+" · inference "+units(r.inferenceMs)+". Percentages beside words are subword emission scores.";
@@ -370,8 +375,9 @@ function wholePhrase(parts){
 }
 function finishPhrase(ev){
   const disposition=finalCaptionDisposition(ev);
-  const visual=disposition.text,raw=disposition.raw;if(!visual)return;
-  const match=learnEnabled()&&ev.signature?learner.suggest(ev.signature,visual):null;
+  const visual=disposition.text,raw=disposition.raw;
+  const match=learnEnabled()&&ev.signature?(visual?learner.suggest(ev.signature,visual):ev.personalMatch):null;
+  if(!visual&&!match)return;
   const conflict=Boolean(match&&!match.agreesWithModel);
   const policy=mode();
   const uncertain=disposition.requiresConfirmation||finalNeedsReview(policy,ev.finalReview);
@@ -687,6 +693,7 @@ async function start(){
     deferCamera:()=>window.rentakReplay?.hasClip()===true,
     rewindReplay:signal=>window.rentakReplay?.rewindForCapture?.(signal),
     needsAlternatives:()=>mode()!=="final",
+    matchUntranscribed:signature=>learnEnabled()?learner.suggest(signature):null,
     phrasePause:()=>Number(el("phrase-pause").value),
     openCamera:options=>window.rentakReplay?.openCamera(options,cameraInput.acquire) ?? cameraInput.acquire(options),
     onStatus:s=>{

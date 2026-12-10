@@ -182,8 +182,8 @@ def main():
         assert page.evaluate("key => !!localStorage.getItem(key)", observed_key)
         page.locator("#handover-check").check()
         page.locator("#handover-confirm").click()
-        expect(page.locator("#auth")).to_be_visible()
-        expect(other_tab.locator("#auth")).to_be_visible()
+        expect(page.locator("#welcome")).to_be_visible()
+        expect(other_tab.locator("#welcome")).to_be_visible()
         assert not page.evaluate("key => localStorage.getItem(key)", observed_key)
         assert context.request.get(origin + "/api/account/session").json()["account"] is None
         assert not current["ready"]
