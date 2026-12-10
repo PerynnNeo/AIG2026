@@ -83,7 +83,7 @@ function showIntro(){
   const saved=account.completedSteps;
   $("intro-title").textContent=saved?"Resume practice":"Camera setup";
   $("intro-description").textContent=saved?`${saved} of ${stepsForAccount(account).length} readings saved. Resume when you’re ready.`:
-    "When the camera opens, centre your face in the circle.";
+    "Keep your mouth and chin in view.";
   $("begin-readings").textContent=saved?"Resume with camera":"Open camera";
   $("begin-readings").disabled=busy||!$("consent").checked;
   $("use-typing").textContent=account.mode==="typing"?"Continue using typing":"Use typing instead";
@@ -96,9 +96,9 @@ function showSummary(manage=false,afterSave=false){
   $("complete-title").textContent=manage?"Your asecondvoice account":account.mode==="calibrated"?"Your reader is ready":"You’re ready to type";
   $("summary").textContent=account.mode==="calibrated"?
     "Your confirmed readings are saved. Live can compare how you mouth a phrase with your personal examples.":
-    "You can type replies in Live and return here for camera setup whenever you like.";
+    "Type your replies in Live. You can set up your camera later.";
   $("summary-user").textContent=account.username;
-  $("summary-count").textContent=saved+" of "+total+" steps completed";
+  $("summary-count").textContent=saved+" of "+total;
   $("manage-calibrate").hidden=saved>=total;
   $("manage-calibrate").textContent=account.mode==="calibrated"?"Add everyday words":saved?"Resume camera readings":"Set up camera readings";
   $("reset-tools").hidden=!manage||saved===0;
@@ -157,7 +157,17 @@ async function accountAction(operation){
 }
 
 function openForm(signIn){
+  const switchingMode=view==="auth" && login!==signIn;
   announce("");setLogin(signIn);show("auth","auth-title");
+  if(switchingMode)revealUpdatedContent($("auth-form"));
+}
+
+// Content can change in place while its screen (and the live preview) stays mounted.
+function revealUpdatedContent(element){
+  if(window.matchMedia("(prefers-reduced-motion: no-preference)").matches){
+    element.animate([{opacity:0.3,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],
+      {duration:200,easing:"ease-out"});
+  }
 }
 $("switch-login").onclick=()=>openForm(true);
 $("change-mode").onclick=()=>openForm(!login);
@@ -396,12 +406,17 @@ $("record").onclick=async()=>{
     taking=false;updateControls();
     $("camera-message").textContent="";
     $("take-status").textContent=error.name==="MouthNotDetectedError"
-      ?"That take wasn’t saved. Start a new take when your face is in view."
+      ?"No mouth detected. Centre your face in the circle and try again."
       :error.message||"This take could not be read. Try another take.";
     $("record").focus();
   }
 };
 $("finish-take").onclick=()=>{if(taking)camera?.finish();};
+// Successive actions share a position. Consume the second click of a double-click
+// before it can activate the control that just replaced the first one.
+document.querySelector(".take-actions .controls").addEventListener("click",event=>{
+  if(event.detail>1)event.stopPropagation();
+},true);
 $("cancel-take").onclick=()=>{
   takeVersion++;taking=false;camera?.cancel();updateControls();
   $("take-status").textContent="Take cancelled. You can start a new take.";$("record").focus();
@@ -464,6 +479,7 @@ $("save").onclick=()=>accountAction(async()=>{
   else if(!currentStep()){
     stopPreview();notifyTabs();showSummary(false,true);return;
   }else{describeStep();}
+  revealUpdatedContent($("phrase-prompt"));
   updateControls();
   $("take-status").textContent=preview==="ready"?"":"Open the camera for the next prompt.";
   $("reading-text").focus({preventScroll:true});

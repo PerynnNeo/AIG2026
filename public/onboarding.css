@@ -37,6 +37,8 @@
 .setup-alternate{margin-top:22px;padding-top:15px;border-top:1px solid var(--rim)}
 .setup-alternate .field-help{margin:5px 0 0}
 .summary-section{max-width:620px;margin:auto}
+.setup-page .summary-section h1 {font-size:clamp(2rem,3.5vw,3rem);line-height:1.12}
+@media(max-width:520px){.summary-section .controls {display:grid;grid-template-columns:1fr}.summary-section .controls > * {text-align:center}}
 .summary-section .setup-facts{margin:0 0 22px}
 .button-link{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:8px 16px;border-radius:7px;font-weight:650;font-size:.92rem;text-decoration:none}
 .setup-page .button-link:focus-visible{outline-offset:4px}
@@ -123,7 +125,20 @@ body:is([data-view="welcome"],[data-view="auth"]) .mast {display:none}
 .setup-page .entry-shell h1 {color:#fff;font-size:clamp(2.5rem,6vw,4.25rem)}
 .entry-shell header p {max-width:31ch;color:#cad8f2;font-size:clamp(1rem,2vw,1.22rem);margin:10px 0 0}
 .voice-art {position:relative;display:grid;place-items:center;isolation:isolate}
-.welcome-logo {display:block;width:min(68%,clamp(170px,34vh,300px));height:auto}
+.welcome-emblem {position:relative;isolation:isolate;display:block;width:min(68%,clamp(170px,34vh,300px))}
+.welcome-logo {display:block;width:100%;height:auto}
+.welcome-emblem::before {
+  content:"";position:absolute;inset:-55% -18%;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse,#719bff80 0%,#456de544 38%,transparent 72%);
+  opacity:.8;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .welcome-emblem::before {animation:welcome-glow 3.2s ease-in-out infinite alternate}
+}
+@keyframes welcome-glow {
+  from {opacity:.55;transform:scale(.94)}
+  to {opacity:1;transform:scale(1.06)}
+}
 .account-wordmark {display:flex;align-items:center;justify-content:center;gap:.2em}
 .account-wordmark img {width:1.05em;height:auto}
 .entry-actions {display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(100%,440px);margin:auto;text-align:center}
@@ -141,7 +156,7 @@ body:is([data-view="welcome"],[data-view="auth"]) .mast {display:none}
 .auth-fields {display:grid;grid-template-rows:auto 1fr;min-height:100svh;padding:16px clamp(20px,5vw,64px) 32px}
 #entry-back {justify-self:start;background:transparent;color:#344862;padding-inline:8px}
 .account-panel {align-self:center;width:min(100%,392px);margin:20px auto;text-align:center}
-.account-wordmark {color:#112a50;font-size:clamp(2.1rem,5vw,3.1rem);margin:0 0 28px}
+.account-wordmark {color:#112a50;font-size:clamp(1.45rem,4vw,2rem);margin:0 0 20px}
 .setup-page #auth-title {font-size:clamp(1.6rem,4vw,2rem);letter-spacing:-.04em}
 #auth-description {font-size:.95rem;color:var(--muted);margin:8px 0 24px}
 #auth-form {text-align:left}
@@ -155,7 +170,7 @@ body:is([data-view="welcome"],[data-view="auth"]) .mast {display:none}
   .auth-art {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;background:#102747;color:#eef4ff}
   .entry-shell .voice-art {grid-column:1;grid-row:2;display:block}
   .entry-shell header {grid-column:1;grid-row:3}
-  .auth-art img,.entry-shell .welcome-logo {display:block;width:clamp(84px,9vw,144px);height:auto;margin:0 0 24px}
+  .auth-art img,.entry-shell .welcome-emblem {display:block;width:clamp(84px,9vw,144px);height:auto;margin:0 0 24px}
   .auth-art .auth-brand,.setup-page .entry-shell h1 {font-size:clamp(2.5rem,4.6vw,5rem);line-height:1.06;font-weight:680;letter-spacing:-.065em}
   .auth-art p,.entry-shell header p {max-width:31ch;color:#cedcf2;font-size:clamp(1rem,1.35vw,1.25rem);margin:16px 0 0}
   .entry-shell .entry-actions {grid-column:2;grid-row:1/-1;width:min(calc(100% - 80px),392px);display:flex;flex-direction:column;text-align:left;gap:12px}
@@ -202,5 +217,17 @@ body[data-view="intro"] #sign-out {border:0;padding-inline:6px;background:transp
   }
 }
 .calibration-orb {
-  background:#0d2343 url("asecondvoice-camera-ribbons.webp") center / cover no-repeat;
+  background:radial-gradient(ellipse at 28% 22%, #d9edff 0%, transparent 55%),
+    linear-gradient(140deg, #a5caff 15%, #7599ee 56%, #3555a7 100%);
+}
+@keyframes onboarding-arrive {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(#welcome, #auth, #intro, #personal, #complete):not([hidden]),
+  #setup-roadmap[open],
+  #practice:not([hidden]) #phrase-prompt {
+    animation: onboarding-arrive 220ms ease-out;
+  }
 }

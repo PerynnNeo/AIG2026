@@ -53,15 +53,15 @@ export function showSetupRoadmap(account,{next,afterSave=false}={}){
   const voice=document.getElementById("roadmap-voice");
   if(finished)voice.setAttribute("aria-current","step");
   else voice.removeAttribute("aria-current");
-  voice.querySelector("span").textContent=finished?"Continue to voice setup or skip this step.":"After reading practice, you can continue to voice setup.";
+  voice.querySelector("span").textContent=finished?"Continue to voice setup or skip this step.":"Set up your voice after practice.";
   for(const [kind,id] of [["phrase","roadmap-phrases"],["paragraph","roadmap-paragraph"]]){
     const stage=document.getElementById(id);
     const count=steps.filter(step=>step.kind===kind).length;
     const saved=steps.slice(0,completed).filter(step=>step.kind===kind).length;
     stage.dataset.done=String(finished||saved===count);
     stage.querySelector("span").textContent=finished?`${saved} readings completed.`:kind==="phrase"
-      ? `Save two examples of how you mouth each prompt for Live. ${saved} of ${count} saved.`
-      : `Mouth one sentence at a time. ${saved} of ${count} saved.`;
+      ? `Mouth each prompt twice. ${saved} of ${count} saved.`
+      : `Practise one sentence at a time. ${saved} of ${count} saved.`;
     if(!finished&&steps[completed]?.kind===kind)stage.setAttribute("aria-current","step");
     else stage.removeAttribute("aria-current");
   }

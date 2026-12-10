@@ -35,14 +35,14 @@
           <p>Mouth your words. Let your device speak them aloud.</p>
         </header>
         <div class="voice-art" aria-hidden="true">
-          <img class="welcome-logo" src="asecondvoice-ribbon.png" width="720" height="340" alt="">
+          <span class="welcome-emblem"><img class="welcome-logo" src="asecondvoice-ribbon.png" width="720" height="340" alt=""></span>
         </div>
         <div class="entry-actions">
           <h2 class="entry-title">Get started</h2>
           <button type="button" id="switch-register">Sign up</button>
           <button type="button" id="switch-login">Log in</button>
           <button type="button" id="guest" aria-describedby="guest-help">Continue as guest</button>
-          <p id="guest-help" role="status">Guest progress is available in this browser until you sign out or your session expires.</p>
+          <p id="guest-help" role="status">Guest progress stays in this browser until you sign out or your session ends.</p>
         </div>
       </div>
     </section>
@@ -76,8 +76,8 @@
       <h1 id="intro-title" tabindex="-1">Camera setup</h1>
       <div class="intro-preview">
         <div class="calibration-orb intro-orb" aria-hidden="true"></div>
-        <h2>Your face goes here</h2>
-        <p id="intro-description">When the camera opens, centre your face in the circle.</p>
+        <h2>Centre your face in the circle</h2>
+        <p id="intro-description">Keep your mouth and chin in view.</p>
       </div>
       <div class="intro-actions">
         <div id="intro-camera-settings"><div data-laptop-camera hidden></div></div>
@@ -104,8 +104,8 @@
       <ol class="roadmap-stages">
         <li data-done="true"><strong>Session started</strong></li>
         <li id="roadmap-phrases"><strong>Words and phrases</strong><span></span></li>
-        <li id="roadmap-paragraph"><strong>Connected speech</strong><span></span></li>
-        <li id="roadmap-voice"><strong>Voice cloning <small>Optional</small></strong><span>After reading practice, you can continue to voice setup.</span></li>
+        <li id="roadmap-paragraph"><strong>Sentences</strong><span></span></li>
+        <li id="roadmap-voice"><strong>Voice cloning <small>Optional</small></strong><span>Set up your voice after practice.</span></li>
       </ol>
       <form method="dialog">
         <button id="dismiss-roadmap" class="primary wide" autofocus>Continue setup</button>
@@ -119,12 +119,12 @@
 
     <section id="personal" hidden aria-labelledby="personal-title">
       <h1 id="personal-title" tabindex="-1">Teach your own phrase</h1>
-      <p class="lead">Choose a phrase you use often. Save two examples, then try it once more to see if the reader recognises it.</p>
+      <p class="lead">Choose a phrase you use often. Mouth it twice to teach the reader, then test it.</p>
       <form id="personal-form" class="setup-card">
         <label for="personal-label">Your phrase</label>
         <input id="personal-label" type="text" required maxlength="280" autocomplete="off" placeholder="For example, a little more time">
         <p id="personal-count" class="field-help"></p>
-        <label class="consent"><input type="checkbox" id="personal-consent" required><span>Use my camera and save the examples I confirm. Test attempts stay unsaved.</span></label>
+        <label class="consent"><input type="checkbox" id="personal-consent" required><span>Use my camera and save the examples I confirm. Test readings aren’t saved.</span></label>
         <button id="begin-personal" type="submit" class="primary wide">Open camera</button>
         <button id="personal-change" class="text" type="button" hidden>Change phrase</button>
         <div id="personal-reset" hidden>
@@ -139,6 +139,10 @@
     <section id="practice" hidden aria-labelledby="practice-title">
       <div class="practice-nav">
         <span><span id="reading-count"></span> saved</span>
+        <div class="round-progress">
+          <div id="round-dots" aria-hidden="true"></div>
+          <p id="round-label"></p>
+        </div>
         <button id="pause" type="button" class="outline" aria-label="Pause setup">
           <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path d="M5.5 3v10m5-10v10"/></svg>
           Pause
@@ -167,10 +171,6 @@
           </div>
           <p id="personal-result" role="status" aria-live="polite" aria-atomic="true"></p>
         </div>
-        <div class="round-progress">
-          <div id="round-dots" aria-hidden="true"></div>
-          <p id="round-label"></p>
-        </div>
         <progress id="reading-progress" class="sr-only" value="0" aria-label="Saved readings" aria-describedby="reading-count"></progress>
         <div class="take-actions">
             <div class="controls">
@@ -182,6 +182,10 @@
               <button type="button" class="outline" id="retry" hidden>Try again</button>
               <button type="button" class="primary" id="personal-again" hidden>Try another test</button>
             </div>
+          <div class="tracking-banner">
+            <span class="tracking-icon" aria-hidden="true">!</span>
+            <p id="tracking-message" role="status" aria-live="polite" aria-atomic="true"></p>
+          </div>
           <p id="take-status" role="status"></p>
           <p id="camera-message" role="status"></p>
         </div>
@@ -207,7 +211,7 @@
       <div class="setup-card">
         <dl class="setup-facts">
           <div><dt>Account</dt><dd id="summary-user"></dd></div>
-          <div><dt>Setup progress</dt><dd id="summary-count"></dd></div>
+          <div><dt>Readings saved</dt><dd id="summary-count"></dd></div>
         </dl>
         <div class="controls">
           <button id="show-completion-roadmap" type="button" class="primary" aria-haspopup="dialog" hidden>View setup progress</button>
@@ -226,9 +230,5 @@
       </div>
     </section>
   </main>
-  <div class="tracking-banner">
-    <span class="tracking-icon" aria-hidden="true">!</span>
-    <p id="tracking-message" role="status" aria-live="polite" aria-atomic="true"></p>
-  </div>
 </body>
 </html>
