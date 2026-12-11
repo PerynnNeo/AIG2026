@@ -162,8 +162,27 @@ dialog::backdrop{background:#142d2a70}.dialog-close{margin-left:auto}.dialog-bod
   .phrases{gap:6px}.phrase{padding:6px 8px;min-height:46px}.phrase strong{font-size:14px}.phrase small{font-size:12px}
   .back{margin-bottom:6px;min-height:34px}.quote{font-size:38px;margin:16px 0 23px}.review-meta{margin-bottom:14px}.partner-card .quote{font-size:46px;margin:18px 0 26px}.book-grid{grid-template-columns:1fr;gap:8px}
   .book-item{padding:12px}.book-item p{margin:6px 0}.book-toolbar{gap:9px}.filter-input{max-width:none}.book-toolbar .filter-input{width:100%}
-  .cue-word{font-size:39px}.form-row{gap:8px}.metric-grid{gap:5px}.metric{padding:8px}.metric span,.metric small{font-size:10.5px}.metric b{font-size:22px}
-  .notice{margin:9px 0}.lab-table{font-size:11px}.lab-table th{font-size:10.5px}
+  .cue-word{font-size:39px}.form-row{gap:8px}
+  .notice{margin:9px 0}.lab-table{font-size:.875em}.lab-table th{font-size:.95em}
+  .topbar .brand,.topbar .sm-action,.pill,.check,.sample-row .sm-action,.sample-row select,.slot-fields summary{min-height:44px}
+  .stage{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+  .dock button{font-size:.8rem;line-height:1.2}
+  .section-head{flex-wrap:wrap;align-items:baseline}
+  .section-head h2{flex:1 1 12rem}
+  .field :is(input,select,textarea){min-width:0;font-size:1rem}
+  dialog{max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}
+  html:has(dialog[open]){overflow:hidden}
+}
+@media(max-width:520px){
+  .metric-grid{grid-template-columns:minmax(0,1fr);gap:0;border:1px solid var(--line);border-radius:13px;background:var(--white)}
+  .metric{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding:10px 14px;border:0;background:transparent}
+  .metric + .metric{border-top:1px solid var(--line);border-radius:0}
+  .metric span{grid-column:1;font-size:.95em;font-weight:650;color:var(--ink)}
+  .metric small{grid-column:1;font-size:.85em}
+  .metric b{grid-column:2;grid-row:1 / span 2;margin:0;text-align:right;font-variant-numeric:tabular-nums}
+  .form-row{grid-template-columns:minmax(0,1fr)}
+  .sample-row{flex-wrap:wrap}
+  .sample-row label{flex-wrap:wrap}
 }
 @media(max-width:345px){.topbar .tag{display:none}.form-row{grid-template-columns:1fr}.actions .btn{width:100%}.sample-row{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}

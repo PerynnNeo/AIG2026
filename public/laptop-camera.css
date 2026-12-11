@@ -5,3 +5,8 @@
 .laptop-camera input { display: block; box-sizing: border-box; width: 100%; margin: .25rem 0 .5rem; padding: .55rem; border: 1px solid #a9bfac; border-radius: 6px; font: inherit; }
 .laptop-camera button { margin: .15rem .25rem .15rem 0; }
 .laptop-camera [role=status]:empty { display: none; }
+@media (max-width: 760px) {
+  .laptop-camera summary { min-height: 44px; padding-block: 11px; }
+  .laptop-camera input { min-height: 44px; min-width: 0; font-size: 1rem; }
+  .laptop-camera button { min-height: 44px; }
+}

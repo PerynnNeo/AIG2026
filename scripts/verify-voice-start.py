@@ -55,8 +55,11 @@ def check(browser, origin):
     start.click()
     expect(toggle).to_have_attribute("aria-pressed", "true")
     page.evaluate('testFinal("Good evening everyone", "someone", {selectionReview:true})')
-    expect(page.locator("#review-latest")).to_be_visible()
-    assert page.evaluate("voiceRequests.length") == 1
+    expect(page.locator("#review-latest")).to_be_hidden()
+    expect(page.locator("#aud-final")).to_have_text("Good evening everyone")
+    page.wait_for_function("pendingVoice().toLowerCase()==='good evening everyone'")
+    page.evaluate("finishVoice()")
+    assert page.evaluate("sounded.map(s=>s.toLowerCase())") == ["good morning everyone", "good evening everyone"]
     page.locator("#stop").click()
     expect(toggle).to_have_attribute("aria-pressed", "false")
     page.locator("#speech-mode-continuous").check()

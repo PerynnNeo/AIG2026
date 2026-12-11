@@ -16,3 +16,19 @@
 .voice-card .notice.error {color:#923b24}
 .voice-setup #use-default {margin-top:16px}
 .voice-setup #continue-without-clone {display:inline-flex;align-items:center;min-height:44px;margin-top:6px;color:#425371}
+
+@media (max-width: 600px) {
+  .voice-setup header { padding: 4px 16px; }
+  .voice-setup main {
+    display: grid; grid-template-columns: 52px minmax(0, 1fr);
+    align-content: start; align-items: center; gap: 0 12px;
+    width: min(calc(100% - 32px), 28rem); padding-block: 16px 32px; text-align: left;
+  }
+  .voice-setup .voice-illustration { width: 100%; }
+  .voice-setup main h1 { margin: 0; font-size: clamp(1.9rem, 7vw, 2.5rem); }
+  .voice-setup main > :not(.voice-illustration, h1) { grid-column: 1 / -1; min-width: 0; }
+  .voice-setup main > p { max-width: none; margin: 12px 0 20px; }
+  .voice-setup .voice-card h2 { font-size: 1.35rem; }
+  .voice-card .controls { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .voice-setup #continue-without-clone { justify-content: center; }
+}

@@ -49,12 +49,44 @@ function limited(counter, limit, interval, amount = 1) {
   counter.count += amount;
 }
 
-function providerError(status, providerCode) {
-  if (/verification|voice_not_verified/.test(providerCode)) return new ApiError(409, 'verification_required', 'Complete voice verification in ElevenLabs and refresh voice setup.');
-  if (/quota|limit_reached|subscription|payment|tier/.test(providerCode) || status === 402) {
-    return new ApiError(402, 'provider_quota', 'Check the ElevenLabs plan, cloning access, and remaining credits.');
+const voiceOperations = {
+  create: {action:'create a voice clone', permission:'Voices (Write)', feature:'Instant Voice Cloning'},
+  read: {action:'check the voice verification status', permission:'Voices (Read)', feature:'voice status checks'},
+  delete: {action:'delete the voice clone', permission:'Voices (Write)', feature:'voice management'},
+  speak: {action:'generate speech', permission:'Text to Speech', feature:'speech generation with this voice and model'}
+};
+
+function providerError(status, detail, operation) {
+  // Some responses put a broad "unauthorized" in code and the specific reason
+  // in status. Match known reasons across both fields; never forward provider text.
+  const reasons = [detail?.code,detail?.status].filter(value => typeof value === 'string');
+  const has = (...values) => values.some(value => reasons.includes(value));
+  if (reasons.some(reason => /verification|voice_not_verified/.test(reason)))
+    return new ApiError(409, 'verification_required', 'Complete voice verification in ElevenLabs and refresh voice setup.');
+  if (has('invalid_api_key','missing_api_key')) {
+    return new ApiError(502, 'provider_key', 'ElevenLabs could not authenticate the server API key. Check ELEVENLABS_API_KEY in the local .env file. Restart the local server after changing the key.');
   }
-  if (status === 401 || status === 403) return new ApiError(502, 'provider_access', 'ElevenLabs denied access. Check the server API key and its voice and speech permissions.');
+  if (has('missing_permissions','insufficient_permissions')) {
+    return new ApiError(502, 'provider_permission', 'ElevenLabs denied permission to ' + operation.action + '. Check that the server API key and its workspace role allow ' + operation.permission + '.');
+  }
+  if (has('feature_not_available','subscription_required','can_not_use_instant_voice_cloning')) {
+    return new ApiError(403, 'provider_plan', 'ElevenLabs reports that this workspace plan does not include ' + operation.feature + '. Check the subscription for the workspace that issued the API key.');
+  }
+  if (has('workspace_access_denied','voice_access_denied','model_access_denied')) {
+    return new ApiError(502, 'provider_access', 'ElevenLabs denied access to ' + operation.action + '. Check that the server key belongs to the intended workspace and that the workspace has access to the requested resource.');
+  }
+  if (has('quota_exceeded','insufficient_credits')) {
+    return new ApiError(402, 'provider_quota', 'ElevenLabs reports insufficient quota. Check the workspace credit balance and the credit limit on the server API key.');
+  }
+  if (has('voice_limit_reached')) {
+    return new ApiError(409, 'provider_voice_limit', 'The ElevenLabs workspace has reached its voice limit. Check available voice slots in My Voices.');
+  }
+  if (has('payment_issue','payment_required') || status === 402) {
+    return new ApiError(402, 'provider_billing', 'ElevenLabs requires payment for this request. Check billing for the workspace that issued the API key.');
+  }
+  if (status === 401 || status === 403) {
+    return new ApiError(502, 'provider_access', 'ElevenLabs refused to ' + operation.action + '. Check the server key’s ' + operation.permission + ' permission and workspace access. Review the request in ElevenLabs for the specific reason.');
+  }
   if (status === 429) return new ApiError(429, 'provider_busy', 'ElevenLabs is busy or rate-limited. Try again shortly.');
   if (status === 404) return new ApiError(404, 'provider_missing', 'ElevenLabs could not find this voice.');
   if (status === 400 || status === 422) return new ApiError(422, 'provider_input', 'ElevenLabs could not process the input. Check the recording or phrase.');
@@ -82,19 +114,18 @@ export function createVoiceService({ apiKey, defaultVoice, profileStore, fetchIm
       throw new ApiError(502, 'provider_unavailable', 'Unable to reach ElevenLabs. Check the connection and refresh voice setup before retrying.');
     }
   }
-  async function ensureSuccessful(response) {
+  async function ensureSuccessful(response, operation) {
     if (response.ok) return;
     let detail;
     try { detail = (await response.json()).detail; } catch {}
-    const status = typeof detail?.status === 'string' ? detail.status : '';
-    throw providerError(response.status, status);
+    throw providerError(response.status, detail, operation);
   }
   async function refresh(owner, profile) {
     if (!apiKey || !profile?.needsCheck || Date.now() - (profile.lastChecked || 0) < 5000) return profile;
     profile.lastChecked = Date.now();
     await profileStore.put(owner, profile);
     const response = await request('/voices/' + profile.id);
-    await ensureSuccessful(response);
+    await ensureSuccessful(response, voiceOperations.read);
     const check = (await response.json()).voice_verification;
     if (check?.is_verified === true || check?.requires_verification === false) {
       profile.needsCheck = false;
@@ -108,7 +139,7 @@ export function createVoiceService({ apiKey, defaultVoice, profileStore, fetchIm
     checkSession();
     limited(cloneBudget, 4, 60 * 60 * 1000);
     const response = await request('/voices/add', { method: 'POST', body: form });
-    await ensureSuccessful(response);
+    await ensureSuccessful(response, voiceOperations.create);
     const result = await response.json();
     if (!validId(result.voice_id) || result.voice_id === defaultVoice || typeof result.requires_verification !== 'boolean') {
       throw new ApiError(502, 'provider_response', 'ElevenLabs returned an unrecognized clone response. Check My Voices before retrying.');
@@ -119,7 +150,7 @@ export function createVoiceService({ apiKey, defaultVoice, profileStore, fetchIm
       // The provider may already have created a billable resource.
       try {
         const cleanup = await request('/voices/' + result.voice_id, { method: 'DELETE' });
-        await ensureSuccessful(cleanup);
+        await ensureSuccessful(cleanup, voiceOperations.delete);
       } catch { throw new ApiError(500, 'cleanup_required', 'Local storage failed. Check My Voices in ElevenLabs and remove the newly created voice there.'); }
       throw new ApiError(500, 'storage_error', 'Local storage failed. The new voice was removed at ElevenLabs.');
     }
@@ -128,7 +159,7 @@ export function createVoiceService({ apiKey, defaultVoice, profileStore, fetchIm
   async function forget(owner, res, profile, configuredVoice) {
     if (profile && profile.id !== defaultVoice) {
       const response = await request('/voices/' + profile.id, { method: 'DELETE' });
-      if (response.status !== 404) await ensureSuccessful(response);
+      if (response.status !== 404) await ensureSuccessful(response, voiceOperations.delete);
     }
     if (profile) await profileStore.remove(owner);
     json(res, 200, view(null,configuredVoice));
@@ -136,7 +167,7 @@ export function createVoiceService({ apiKey, defaultVoice, profileStore, fetchIm
   async function speak(owner, req, res, profile, configuredVoice, checkSession) {
     const id = profile?.id || configuredVoice;
     if (!id) throw new ApiError(409, 'no_voice', 'Choose a personal or configured voice in setup.');
-    if (profile?.needsCheck) throw providerError(409, 'verification_required');
+    if (profile?.needsCheck) throw providerError(409, {code:'verification_required'}, voiceOperations.speak);
     if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) throw new ApiError(415, 'content_type', 'Send a JSON phrase.');
     const bytes = await readBody(req, 8192);
     checkSession();
@@ -162,7 +193,7 @@ export function createVoiceService({ apiKey, defaultVoice, profileStore, fetchIm
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
       body: JSON.stringify({ text, model_id: 'eleven_flash_v2_5' }), signal: disconnected.signal
     });
-    try { await ensureSuccessful(response); }
+    try { await ensureSuccessful(response, voiceOperations.speak); }
     catch (e) {
       if (profile && e.code === 'verification_required') await profileStore.put(owner, { ...profile, needsCheck: true });
       throw e;

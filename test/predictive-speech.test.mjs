@@ -134,15 +134,65 @@ test("overlapping drafts reserve once and final releases only the unsounded rema
   h.start("possible");assert.deepEqual(h.heard,["as soon","as soon as","as soon as possible"]);
   assert.equal(h.controller.draft(reading("AS SOON",3.5),"predictive"),null);
 });
-test("a revision cancels an unheard forecast; an already spoken contradiction requests repair",()=>{
+test("a Predictive revision cancels an unheard forecast and corrects a spoken contradiction once",()=>{
   const h=fixture();h.first();h.second();h.start("as soon");
   const forecast=[...h.jobs.values()][0];
   h.final("AS SOON TODAY");
   assert.equal(forecast.meta.valid(),false);
   assert.deepEqual([...h.jobs.values()].map(j=>j.text),["today"]);
   const other=fixture();other.first();other.second();other.start("as soon");other.start("as");
-  assert.equal(other.final("AS SOON TODAY").repair,true);
+  assert.equal(other.final("AS SOON TODAY").repair,false);
+  assert.equal(other.start("Correction, today").meta.releaseKind,"correction");
+  assert.equal(other.heard.at(-1),"as soon today");
+  other.final("AS SOON TODAY");
   assert.equal(other.jobs.size,0);
+});
+
+test("Predictive keeps draft proposals private when evidence is provisional and delivers the accepted final wording",()=>{
+  const h=fixture(), prepared=[];
+  h.output.prepareCandidate=text=>prepared.push(text);
+  h.controller.draft(reading("AS SOON",1,{evidenceOnly:true}),"predictive");
+  h.controller.draft(reading("AS SOON",1.4,{evidenceOnly:true}),"predictive");
+  assert.equal(h.jobs.size,0);
+  assert.deepEqual(prepared,[]);
+  h.controller.draft(reading("AS SOON",1.7),"predictive");
+  assert.equal(prepared.at(-1),"as");
+  h.start("as soon");h.start("as");
+  const final={...reading("AS SOON AS",2),releaseText:"As soon."};
+  assert.equal(h.controller.final(final,false,"predictive").owns,true);
+  h.start("Correction, omit the last word.");
+  assert.equal(h.heard.at(-1),"As soon.");
+});
+
+test("a failed Predictive draft preserves earlier audible words and a failed playing suffix is corrected",()=>{
+  for(const audible of [false,true]){
+    const h=fixture();h.first();h.second();
+    const prefix=h.start("as soon");
+    const forecast=audible?h.start("as"):[...h.jobs.values()][0];
+    h.output.getState=()=>({enabled:true,playingId:audible?null:prefix.id});
+    h.controller.failed(forecast.id);
+    assert.ok(prefix.meta.valid());
+    const final={...reading("AS SOON AS",3),releaseText:"As soon as possible."};
+    assert.equal(h.controller.final(final,false,"predictive").repair,false);
+    h.start(audible?"Correction, as possible.":"as possible.");
+    assert.equal(h.heard.at(-1),"As soon as possible.");
+  }
+});
+
+test("switching automatic modes preserves the heard prefix and seals the new mode's final once",()=>{
+  for(const [from,to] of [["predictive","continuous"],["continuous","predictive"]]){
+    const h=fixture();
+    for(const end of [1,1.3])h.controller.draft(reading("as soon",end),from);
+    h.start("as soon");
+    h.controller.pauseOpen();
+    assert.equal(h.jobs.size,0);
+    const final={...reading("AS SOON AS",2),releaseText:"As soon as we can."};
+    h.controller.final(final,false,to);
+    h.start("as we can.");
+    h.controller.final(final,false,from);
+    assert.equal(h.jobs.size,0);
+    assert.equal(h.heard.at(-1),"As soon as we can.");
+  }
 });
 test("switching from finished phrases to stable words includes every unheard continuation once",()=>{
   const h=fixture();
@@ -193,19 +243,19 @@ test("replay decisions through a truncation are identical across different futur
 function timedWords(words,start=0) {
   return words.map((text,i)=>({text,start:start+i*.25,end:start+i*.25+.10,score:.999}));
 }
-test("near-tied final names and negation require confirmation despite high individual emission peaks",()=>{
+test("near-tied names and negation preserve review evidence while Predictive releases the final",()=>{
   for(const [raw,rival] of [["MUM","DAD"],["CAN","CAN'T"]]) {
     const words=timedWords(["I","SAID",raw]);
     const review=reviewFinalAlternatives(words,[
       {words,visualLogScore:-3},{words:timedWords(["I","SAID",rival]),visualLogScore:-3.01}
     ],0,2);
-    assert.equal(finalNeedsReview("predictive",review),true);
+    assert.equal(finalNeedsReview("predictive",review),false);
     assert.equal(finalNeedsReview("incremental",review),true);
     assert.equal(finalNeedsReview("final",review),false);
     assert.deepEqual(review.conflicts.map(v=>[v.raw,v.alternative]),[[raw,rival]]);
     const playback=fixture();
     playback.final("I SAID "+raw,finalNeedsReview("predictive",review));
-    assert.equal(playback.jobs.size,0);
+    playback.start(("I SAID "+raw).toLowerCase());
   }
 });
 test("final review assigns insertions and substitutions to their owned overlap segment",()=>{
@@ -396,9 +446,9 @@ test("a committed phrase waiting on a full voice queue retries when a slot opens
   assert.equal(h.jobs.size,0);
 });
 
-const startupFinal=(h,id,awaitingVoice=true)=>h.controller.final({
+const startupFinal=(h,id,awaitingVoice=true,mode="continuous")=>h.controller.final({
   ...reading(id,1,{phraseId:id}),releaseText:id,awaitingVoice
-},false,"continuous");
+},false,mode);
 const voiceState=(h,enabled)=>{
   h.enable(enabled);
   h.controller.syncOutput({enabled,atCapacity:false,playingId:null,pendingIds:[...h.jobs.keys()]});
@@ -418,6 +468,25 @@ test("automatic voice startup plays opted-in completed phrases in order before a
   h.controller.limitMovement(false);
   assert.deepEqual([...h.jobs.values()].map(j=>j.text),["First","Second","Third"]);
   for(const text of ["First","Second","Third"])h.start(text);
+});
+
+test("Predictive seals finals through startup, queue pressure, capture gaps and mode changes",async()=>{
+  const h=fixture();
+  voiceState(h,false);
+  startupFinal(h,"Muted",false,"predictive");
+  startupFinal(h,"Waiting.",true,"predictive");
+  h.controller.endPhrase("Waiting.");
+  let atCapacity=true;
+  h.output.getState=()=>({enabled:true,atCapacity,pendingIds:[...h.jobs.keys()],playingId:null});
+  startupFinal(h,"Second.",true,"predictive");
+  h.controller.endPhrase("Second.");
+  h.controller.pauseOpen();
+  assert.equal(h.jobs.size,0);
+  atCapacity=false;
+  h.controller.syncOutput(h.output.getState());
+  startupFinal(h,"Third.");
+  await Promise.resolve();
+  assert.deepEqual([...h.jobs.values()].map(j=>j.text),["Waiting.","Second.","Third."]);
 });
 
 test("slow startup retains four recent finals and expires before late speech can start",async()=>{
@@ -564,4 +633,38 @@ test("a capture gap also retains a committed segment of the current long turn",(
   for(const t of [1.4,1.65])h.controller.draft(reading("Mum",t),"continuous");
   h.controller.pauseOpen();
   assert.deepEqual([...h.jobs.values()].map(j=>j.text),["Over here"]);
+});
+
+test("a phrase-specific tracking gap preserves playing and sealed speech and removes only its own draft",()=>{
+  const h=fixture(), cancelled=[];
+  let privateWord;
+  const draft=(id,words)=>{
+    for(const time of [1.4,1.65])h.controller.draft(reading(words,time,{phraseId:id}),"predictive");
+  };
+  h.output.prepareCandidate=word=>{privateWord=word;};
+  h.output.clearCandidate=()=>{privateWord=undefined;};
+  h.output.cancel=id=>{cancelled.push(id);h.jobs.delete(id);};
+  const commit=(id,text,continues)=>h.controller.final({...reading(text,1,{phraseId:id}),releaseText:text,continues},false,"predictive");
+  commit("a","Already speaking",true);
+  const playing=h.start("Already speaking");
+  h.output.getState=()=>({enabled:true,playingId:playing.id,pendingIds:[...h.jobs.keys()]});
+  commit("a","a saved segment",true);
+  draft("a","as soon");
+  const provisional=[...h.jobs.values()].filter(job=>job.text==="as soon" || job.text==="as");
+  assert.equal(provisional.length,2);
+  draft("b","we are going");
+  assert.equal(privateWord,"to");
+  h.controller.pauseOpen("a");
+  assert.equal(privateWord,"to");
+  assert.ok(playing.meta.valid());
+  assert.ok(!cancelled.includes(playing.id));
+  assert.ok(provisional.every(job=>!job.meta.valid()));
+  assert.deepEqual([...h.jobs.values()].map(job=>job.text),["a saved segment","we are going","to"]);
+  commit("a","the rest.",false);
+  h.start("a saved segment");
+  h.start("the rest.");
+  assert.equal(h.heard.at(-1),"Already speaking a saved segment the rest.");
+  // Explicitly editing the playing phrase still interrupts it immediately.
+  h.controller.pause("a");
+  assert.ok(cancelled.includes(playing.id));
 });

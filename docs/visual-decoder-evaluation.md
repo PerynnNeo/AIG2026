@@ -109,3 +109,5 @@ node scripts/score_visual_decoder.mjs .rentak/eval/lrs3
 node scripts/score_visual_decoder.mjs .rentak/eval/lrs3-confirm
 python scripts/verify_visual_review.py --origin http://127.0.0.1:3000
 ```
+
+The browser check in the last command exercises the current Predictive speech policy with a simulated voice. It checks automatic playback of completed captions, then opens the transcript editor to verify caption-only and spoken corrections. The 29 readings held for confirmation above were measured with the earlier review policy.

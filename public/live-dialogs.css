@@ -193,11 +193,20 @@
 #projector .aud-bottom { border-top: 1px solid #506989; padding-top: 13px; color: #cad9ee; }
 #projector :focus-visible { outline-color: #a9c5ff; }
 @media (max-width: 640px) {
-  .live-dialog, #settings.live-dialog { width: calc(100vw - 20px); max-height: 94dvh; border-radius: 15px; }
+  html:has(.live-dialog[open], #projector:not([hidden])) { overflow: hidden; }
+  .live-dialog, #settings.live-dialog {
+    width: calc(100% - 20px); max-height: calc(100dvh - 24px); border-radius: 15px;
+  }
   .live-dialog .dialog-header { padding: 13px 16px; gap: 9px; }
+  .live-dialog .dialog-header h2 { min-width: 0; overflow-wrap: anywhere; }
+  .live-dialog button.close { min-width: 44px; min-height: 44px; }
+  .live-dialog :is(.text, .outline, .primary, .file-label, select) { min-height: 44px; }
+  .live-dialog :is(select, textarea, input[type=text]) { font-size: 1rem; }
   .dialog-body { padding: 16px; }
   .live-dialog .setup-columns { display: block; }
   .live-dialog .setup-section + .setup-section { margin: 18px 0 0; padding: 17px 0 0; border-left: 0; border-top: 1px solid var(--dialog-edge); }
   .call-guidance dl { display: block; }
   .live-dialog .call-guidance dd { margin: 2px 0 9px; }
+  #projector :is(.aud-top, .aud-bottom) { flex-wrap: wrap; gap: 8px 16px; }
+  #projector .room-action { min-height: 44px; }
 }

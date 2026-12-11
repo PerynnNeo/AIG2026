@@ -1,4 +1,4 @@
-"""Exercise the Live review UI with existing local real-model scores. No camera, model or audio playback."""
+"""Check Predictive speech, room captions and corrections with cached visual scores and a simulated voice."""
 import argparse
 import json
 from pathlib import Path
@@ -35,7 +35,7 @@ async ({cases})=>{
   const {wholeClipChoices}=await import('./live-vision.js?actual');
   const tokens=await (await fetch('/__eval/tokens.json')).json();
   const el=id=>document.getElementById(id);
-  const report={clips:0,privateChanges:0,heldByUI:0,queuedByUI:0,confirmedAndSpoken:0};
+  const report={clips:0,empty:0,automaticallySpoken:0,alternateReadings:0,captionCorrections:0,spokenCorrections:0};
   for(const clip of cases){
     const scores=new Float32Array(await (await fetch('/__eval/'+clip.id+'.f32')).arrayBuffer());
     const result=await decodeVisualWindow(scores,[clip.frames,tokens.length],tokens,{rerank:true});
@@ -48,35 +48,48 @@ async ({cases})=>{
       selectionReview:result.selection.needsReview,reviewCandidate:result.reviewCandidate,
       alternateTexts:wholeClipChoices(result),finalReview:review,start:0,end:duration,readyAt:performance.now(),
       endedAt:performance.now(),latencyMs:0,staleFinal:false,coverage:1,fps:25,continues:false});
-    await Promise.resolve(); // Predictive captions publish when the transport reports playback start.
+    await Promise.resolve(); // The simulated voice has reported its playback start.
     const require=(yes,msg)=>{if(!yes)throw Error('Clip '+clip.id+' '+msg);};
-    require(el('caption').textContent===displayed.text,'private caption mismatch');
-    if(!el('review-latest').hidden){
-      report.heldByUI++;
-      require(el('aud-final').textContent===beforeRoom,'private text reached room');
-      require(queuedAudio.length===beforeAudio,'held reading queued audio');
+    if(!displayed.text.trim()){
+      require(queuedAudio.length===beforeAudio && el('aud-final').textContent===beforeRoom,'empty reading released');
+      report.empty++;
     }else{
-      require(!result.selection.needsReview,'review gate bypassed');
-      require(normal(el('aud-final').textContent)===normal(displayed.text),'approved caption not published');
+      require(el('review-latest').hidden && !el('edit').open,'finished reading required approval');
+      require(el('caption').textContent===displayed.text,'speaker caption mismatch');
+      require(normal(el('aud-final').textContent)===normal(displayed.text),'room caption mismatch');
       require(queuedAudio.length===beforeAudio+1 && normal(queuedAudio.at(-1))===normal(displayed.text),
-        'approved wording did not reach transport');
-      report.queuedByUI++;
+        'finished reading did not reach the voice once');
+      report.automaticallySpoken++;
     }
-    if(result.reviewCandidate){
-      report.privateChanges++;
-      require(!el('review-latest').hidden,'higher-impact alternative not held');
-      el('review-latest').click();
-      require(el('edit').open && el('revision').value===displayed.text,'review dialog wording incorrect');
-      require(el('raw-words').textContent===result.rawText,'greedy audit lost');
-      const button=Array.from(el('alternative-actions').querySelectorAll('button')).find(b=>b.textContent==='Use “'+result.rawText+'”');
-      require(button,'greedy original unavailable as choice');button.click();
-      require(el('revision').value===result.rawText,'original action failed');
-      if(report.privateChanges%2===0) el('revision').value=displayed.text;
-      const approved=el('revision').value;
-      el('say-edit').click();
-      require(!el('edit').open && el('aud-final').textContent===approved,'explicit confirmation not published');
-      require(queuedAudio.length===beforeAudio+1 && queuedAudio.at(-1)===approved,'explicit audio mismatch');
-      report.confirmedAndSpoken++;
+    if(result.reviewCandidate && result.rawText!==displayed.text){
+      report.alternateReadings++;
+      const edit=Array.from(el('history').firstElementChild.querySelectorAll('button'))
+        .find(button=>button.textContent==='Correct or teach');
+      require(edit,'shared caption cannot be corrected');edit.click();
+      require(el('edit').open && el('revision').value===displayed.text,'editor lost shared wording');
+      require(el('raw-words').textContent===result.rawText,'original reading lost');
+      const button=Array.from(el('alternative-actions').querySelectorAll('button'))
+        .find(button=>button.textContent==='Use “'+result.rawText+'”');
+      require(button,'original wording unavailable');button.click();
+      require(el('revision').value===result.rawText,'original wording not restored in editor');
+      require(el('aud-final').textContent===displayed.text && queuedAudio.length===beforeAudio+1,
+        'unfinished edit escaped the editor');
+      if(report.alternateReadings%2){
+        el('apply').click();
+        require(!el('edit').open && el('aud-final').textContent===result.rawText,'caption correction failed');
+        require(queuedAudio.length===beforeAudio+1,'caption-only correction spoke');
+        report.captionCorrections++;
+      }else{
+        const prefix=normal(displayed.text).startsWith('actually')?'Sorry,':'Actually,';
+        const corrected=prefix+' '+result.rawText;
+        el('revision').value=corrected;
+        el('say-edit').click();
+        await Promise.resolve();
+        require(!el('edit').open && el('aud-final').textContent===corrected,'spoken correction caption mismatch');
+        require(queuedAudio.length===beforeAudio+2 && normal(queuedAudio.at(-1))===normal(corrected),
+          'explicit correction did not reach the voice once');
+        report.spokenCorrections++;
+      }
     }
     report.clips++;
   }

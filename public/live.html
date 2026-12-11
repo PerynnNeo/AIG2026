@@ -77,9 +77,14 @@
       <div class="stage-tools">
         <button type="button" class="stage-link" id="repair-latest" aria-controls="word-repair" aria-expanded="false" hidden>Fix one word</button>
         <button class="stage-link" id="review-latest" hidden>Review this reading</button>
-        <button class="stage-link" id="float" hidden>Float captions</button>
-        <button class="stage-link" id="audience"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-monitor"></use></svg>Room captions</button>
-        <button class="stage-link" id="call-audience"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-external"></use></svg>Open call tab</button>
+        <details class="display-options" id="display-options" open>
+          <summary>Display options</summary>
+          <div class="display-actions">
+            <button class="stage-link" id="float" hidden>Float captions</button>
+            <button class="stage-link" id="audience"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-monitor"></use></svg>Room captions</button>
+            <button class="stage-link" id="call-audience"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-external"></use></svg>Open call tab</button>
+          </div>
+        </details>
       </div>
     </div>
   </div>
@@ -135,7 +140,7 @@
       <input type="radio" name="speech-mode" id="speech-mode-predictive" value="predictive"
         aria-labelledby="predictive-label" aria-describedby="predictive-description">
       <span><strong id="predictive-label">Predictive speech</strong>
-        <span id="predictive-description">Can speak a likely next word early. Uncertain phrases wait for your review.</span></span>
+        <span id="predictive-description">Your selected voice speaks finished phrases automatically and can say a likely next word early.</span></span>
     </label>
   </fieldset>
   <p id="predictive-preview" class="readout" aria-live="polite"></p>

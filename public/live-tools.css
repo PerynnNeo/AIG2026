@@ -180,15 +180,15 @@
   border-radius: 50%;
   background: #8e9cb0;
 }
-.live-tools .signal:has(#cam-empty[hidden]) #video-state::before,
+.live-page:has(#cam-empty[hidden]) #video-state::before,
 .live-tools .learning-tools:has(#learn-opt:checked) #training-state::before { background: var(--tool-accent); }
 
-.live-tools .monitor {
+.live-page .monitor {
   aspect-ratio: 2.55 / 1;
   border-radius: 8px;
   background: #102747;
 }
-.live-tools #cam-empty {
+.live-page #cam-empty {
   flex-direction: column;
   gap: 6px;
   color: #d4e2fa;
@@ -197,7 +197,7 @@
   font-size: .765rem;
   line-height: 1.35;
 }
-.live-tools #cam-empty::before {
+.live-page #cam-empty::before {
   --corner: linear-gradient(#8aa0c0, #8aa0c0);
   position: absolute;
   inset: 11px;
@@ -209,8 +209,8 @@
     var(--corner) bottom right / 10px 1px, var(--corner) bottom right / 1px 10px;
   background-repeat: no-repeat;
 }
-.live-tools #cam-empty .icon { width: 25px; height: 25px; color: #d4e2fa; }
-.live-tools #face-label { left: 8px; bottom: 7px; padding: 2px 6px; border-radius: 4px; }
+.live-page #cam-empty .icon { width: 25px; height: 25px; color: #d4e2fa; }
+.live-page #face-label { left: 8px; bottom: 7px; padding: 2px 6px; border-radius: 4px; }
 .live-tools .trace-head { margin: 11px 0 0; color: var(--tool-muted); font-size: .77rem; line-height: 1.4; }
 .live-tools .trace-head strong { color: var(--tool-accent); font-variant-numeric: tabular-nums; }
 .live-tools #trace { height: 24px; margin: 4px 0 13px; border-radius: 4px; background: var(--tool-soft); }
@@ -267,4 +267,17 @@
   .live-tools > .replay-tools { padding: 0; }
   .live-tools .replay-tools > summary { padding: 16px; }
   .live-tools .replay-content { padding: 0 16px 16px; }
+}
+
+@media (max-width: 760px) {
+  .session-console > .monitor { width: calc(100% - 28px); margin: 12px 14px 0; }
+  .live-tools :is(button, .file-label, summary, .check),
+  .live-tools .panel select, .live-tools :is(#trial-repairs, .laptop-camera input) { min-height: 44px; }
+  .live-tools .panel select, .live-tools :is(#trial-repairs, .laptop-camera input) { font-size: 1rem; }
+  .live-tools :is(.laptop-camera, .measurement-help) > summary { padding-block: 11px; }
+  .live-tools .tool-detail > summary { padding-block: 8px; }
+  .live-tools .speech-pause { align-items: center; }
+}
+@media (max-width: 380px) {
+  .live-tools .camera-source { grid-template-columns: minmax(0, 1fr); }
 }

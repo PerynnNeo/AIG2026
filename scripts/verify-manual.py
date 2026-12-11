@@ -16,6 +16,7 @@ const voice=Object.assign(new EventTarget(),{
   speak(u){window.voiceRequests.push(u.text);pending=u;},cancel(){pending=null;}
 });
 window.finishVoice=()=>{if(pending){const u=pending;pending=null;u.onstart?.();window.sounded.push(u.text);u.onend?.();}};
+window.pendingVoice=()=>pending?.text||"";
 Object.defineProperty(window,"speechSynthesis",{value:voice});
 Object.defineProperty(window,"SpeechSynthesisUtterance",{value:class{constructor(text){this.text=text;}}});
 """
@@ -94,6 +95,11 @@ def verify_input_geometry(page):
     assert errors["native"] < 1 and errors["thumbnail"] > 20 and errors["sourceWidth"] == 110, errors
 
 
+def finish_voice(page, text):
+    page.wait_for_function("text=>pendingVoice().toLowerCase()===text.toLowerCase()", arg=text, timeout=5000)
+    page.evaluate("finishVoice()")
+
+
 def verify_word_repair(page):
     rows = page.locator("#history .line")
     initial_rows = rows.count()
@@ -112,13 +118,14 @@ def verify_word_repair(page):
     expect(page.locator("#aud-final")).to_have_text(prefix)
     page.evaluate('testFinal("Could you pass that to Dad?", "Mum", {phraseId:"name-turn"})')
     expect(rows.first).to_have_text("Could you pass that to Dad?")
+    expect(page.locator("#aud-final")).to_have_text("Could you pass that to Dad?")
     expect(rows).to_have_count(initial_rows+1)
     page.locator("#repair-latest").click()
     page.locator('#repair-words [data-index="5"]').click()
     page.locator("#repair-input").fill("Mum")
     corrected = "Could you pass that to Mum?"
     expect(page.locator("#repair-preview")).to_have_text(corrected)
-    expect(page.locator("#aud-final")).to_have_text(prefix)
+    expect(page.locator("#aud-final")).to_have_text("Could you pass that to Dad?")
     expect(rows.first).to_have_text("Could you pass that to Dad?")
     assert page.evaluate("n=>sounded.slice(n)", sounded_count) == [prefix]
     page.locator("#repair-speak").click()
@@ -133,12 +140,13 @@ def verify_word_repair(page):
     # A replacement take is private through its draft and final, even while
     # automatic speech is enabled. Only an explicit release changes the turn.
     page.evaluate('testFinal("Bring the mug.", "jug", {phraseId:"bring-turn",selectionReview:true})')
+    finish_voice(page, "Bring the mug.")
     page.locator("#repair-latest").click()
     page.locator('#repair-words [data-index="2"]').click()
     requests = page.evaluate("voiceRequests.length")
     page.locator("#repair-mouth").click()
     page.evaluate('testDraft("jug","replacement-word")')
-    expect(page.locator("#aud-final")).to_have_text(corrected)
+    expect(page.locator("#aud-final")).to_have_text("Bring the mug.")
     page.evaluate('testFinal("jug",null,{phraseId:"replacement-word"})')
     expect(page.locator("#repair-input")).to_have_value("jug")
     expect(page.locator("#repair-preview")).to_have_text("Bring the jug.")
@@ -195,88 +203,122 @@ def main():
                 page.evaluate('testDraft("PRIVATE DRAFT")')
                 expect(page.locator("#draft")).to_have_text("PRIVATE DRAFT")
                 expect(page.locator("#aud-draft")).to_be_empty()
+                assert not page.evaluate("voiceRequests.length")
+                audience = page.locator("#aud-final")
+                edit_latest = page.locator("#history .rowactions").first.get_by_role("button", name="Correct or teach")
+
                 page.evaluate('testFinal("CALL MUM","DAD")')
-                expect(page.locator("#aud-final")).to_have_text("Waiting for captions.")
-                page.locator("#history .rowactions button").first.click()
+                expect(audience).to_have_text("CALL MUM")
+                finish_voice(page, "CALL MUM")
+                edit_latest.click()
                 page.get_by_role("button", name="Replace MUM with DAD").click()
                 expect(page.locator("#revision")).to_have_value("CALL DAD")
-                expect(page.locator("#aud-final")).to_have_text("Waiting for captions.")
+                expect(audience).to_have_text("CALL MUM")
                 page.locator("#apply").click()
-                expect(page.locator("#aud-final")).to_have_text("CALL DAD")
-                assert not page.evaluate("voiceRequests.length")
+                expect(audience).to_have_text("CALL DAD")
+                assert page.evaluate("sounded") == ["CALL MUM"]
+                assert page.evaluate("voiceRequests.length") == 1
+                assert page.evaluate("releaseEvents.filter(e=>e.kind==='manual-release').at(-1).decision") == "show"
 
                 page.evaluate('testFinal("THANK YOU",null,{selectionReview:true})')
-                expect(page.locator("#aud-final")).to_have_text("CALL DAD")
-                page.locator("#history .rowactions button").first.click()
-                page.locator("#say-edit").click()
-                page.wait_for_function("voiceRequests.length===1")
-                page.evaluate("finishVoice()")
-                expect(page.locator("#aud-final")).to_have_text("THANK YOU")
-                assert page.evaluate("sounded") == ["THANK YOU"]
+                expect(audience).to_have_text("THANK YOU")
+                expect(page.locator("#review-latest")).to_be_hidden()
+                finish_voice(page, "THANK YOU")
 
                 page.evaluate('testFinal("I KNOW",null,{activeMotionSeconds:0.75,alternateTexts:["HELLO"]})')
-                expect(page.locator("#review-latest")).to_be_visible()
-                expect(page.locator("#caption-kind")).to_contain_text("Short reply")
-                expect(page.locator("#aud-final")).to_have_text("THANK YOU")
-                page.locator("#review-latest").click()
-                page.get_by_role("button",name="Use “HELLO”").click()
+                expect(audience).to_have_text("I KNOW")
+                finish_voice(page, "I KNOW")
+                edit_latest.click()
+                page.get_by_role("button", name="Use “HELLO”").click()
                 expect(page.locator("#revision")).to_have_value("HELLO")
-                expect(page.locator("#aud-final")).to_have_text("THANK YOU")
                 page.locator("#edit .close").click()
+                expect(audience).to_have_text("I KNOW")
+
                 page.evaluate('testFinal("DELAYED AUTOMATIC WORDS",null,{latencyMs:60000})')
-                expect(page.locator("#caption-kind")).to_contain_text("Delayed reading")
-                expect(page.locator("#aud-final")).to_have_text("THANK YOU")
-                assert page.evaluate("voiceRequests.length") == 1
+                expect(audience).to_have_text("DELAYED AUTOMATIC WORDS")
+                finish_voice(page, "DELAYED AUTOMATIC WORDS")
                 page.evaluate('testSmallImage();testDraft("WE CAN SEE");testFinal("WE CAN SEE",null,{minSourceCropWidthPx:41})')
-                expect(page.locator("#caption-kind")).to_contain_text("Small mouth image")
-                expect(page.locator("#review-latest")).to_be_visible()
-                expect(page.locator("#aud-final")).to_have_text("THANK YOU")
-                assert page.evaluate("voiceRequests.length") == 1
-                page.locator("#review-latest").click()
+                expect(audience).to_have_text("WE CAN SEE")
+                finish_voice(page, "WE CAN SEE")
+                edit_latest.click()
                 expect(page.locator("#revision")).to_have_value("WE CAN SEE")
                 page.locator("#edit .close").click()
+
                 page.evaluate('testFinal("PENDING AUTOMATIC WORDS")')
-                page.wait_for_function("voiceRequests.length===2")
-                page.locator("#voice-toggle").click()  # Stop the queued device utterance before it sounds.
-                page.evaluate("finishVoice()")
-                expect(page.locator("#aud-final")).to_have_text("THANK YOU")
-                assert page.evaluate("sounded") == ["THANK YOU"]
-                assert page.evaluate("releaseEvents.filter(e=>e.kind==='manual-release').map(e=>e.decision)") == ["show","speak"]
+                page.wait_for_function("pendingVoice()==='PENDING AUTOMATIC WORDS'")
                 page.locator("#voice-toggle").click()
+                page.evaluate("finishVoice()")
+                expect(audience).to_have_text("PENDING AUTOMATIC WORDS")
+                assert page.evaluate("sounded") == ["CALL MUM", "THANK YOU", "I KNOW", "DELAYED AUTOMATIC WORDS", "WE CAN SEE"]
+                requests = page.evaluate("voiceRequests.length")
+                page.evaluate('testFinal("MUTED FINAL","OTHER")')
+                expect(audience).to_have_text("MUTED FINAL")
+                page.locator("#typed-reply > summary").click()
+                page.locator("#typed-words").fill("An unsent typed reply")
+                expect(audience).to_have_text("MUTED FINAL")
+                assert page.evaluate("voiceRequests.length") == requests
+                page.locator("#voice-toggle").click()
+
                 original_count = page.locator("#history .record").count()
                 page.evaluate('testFinal("HELLO MY",null,{phraseId:"long",continues:true,selectionReview:true});testDraft("NAME","long")')
                 expect(page.locator("#draft")).to_have_text("HELLO MY NAME")
                 expect(page.locator("#history .record")).to_have_count(original_count)
-                expect(page.locator("#aud-final")).to_have_text("THANK YOU")
+                finish_voice(page, "HELLO MY")
                 page.evaluate('testFinal("NAME IS",null,{phraseId:"long",start:2.9,end:4.5});testEnd("long")')
                 expect(page.locator("#history .record")).to_have_count(original_count+1)
                 expect(page.locator("#history .line").first).to_have_text("HELLO MY NAME IS")
-                expect(page.locator("#aud-final")).to_have_text("THANK YOU")
-                page.locator("#review-latest").click()
-                page.locator("#say-edit").click()
-                page.wait_for_function("voiceRequests.length===3")
-                assert page.evaluate("voiceRequests[2]") == "HELLO MY NAME IS"
-                page.evaluate("finishVoice()")
-                expect(page.locator("#aud-final")).to_have_text("HELLO MY NAME IS")
-                page.locator("#history .rowactions button").first.click()
+                expect(audience).to_have_text("HELLO MY NAME IS")
+                finish_voice(page, "NAME IS")
+                assert page.evaluate("sounded.slice(-2)") == ["HELLO MY", "NAME IS"]
+                edit_latest.click()
                 expect(page.locator("#revision")).to_have_value("HELLO MY NAME IS")
                 page.locator("#revision").fill("Hello, my name is Jo.")
                 page.locator("#apply").click()
+                expect(audience).to_have_text("Hello, my name is Jo.")
+
                 page.evaluate('testFinal("ABOUT MY",null,{phraseId:"interrupted",continues:true});testEnd("interrupted");testEnd("interrupted")')
                 expect(page.locator("#history .record")).to_have_count(original_count+2)
                 expect(page.locator("#history .line").first).to_have_text("ABOUT MY")
-                expect(page.locator("#history .rowinfo").first).to_contain_text("Incomplete phrase")
-                expect(page.locator("#aud-final")).to_have_text("Hello, my name is Jo.")
-                assert page.evaluate("voiceRequests.length") == 3
+                expect(audience).to_have_text("ABOUT MY")
+                finish_voice(page, "ABOUT MY")
+                assert page.evaluate("voiceRequests.filter(t=>t==='ABOUT MY').length") == 1
+
                 page.evaluate('testFinal("PLEASE CALL",null,{phraseId:"uncertain",continues:true,selectionReview:true});testFinal("MY FRIEND",null,{phraseId:"uncertain"});testEnd("uncertain")')
                 expect(page.locator("#history .line").first).to_have_text("PLEASE CALL MY FRIEND")
-                expect(page.locator("#aud-final")).to_have_text("Hello, my name is Jo.")
-                assert page.evaluate("voiceRequests.length") == 3
+                expect(audience).to_have_text("PLEASE CALL MY FRIEND")
+                finish_voice(page, "PLEASE CALL")
+                finish_voice(page, "MY FRIEND")
+                assert page.evaluate("sounded.slice(-2)") == ["PLEASE CALL", "MY FRIEND"]
+
+                # The preferred final candidate corrects a prefix the listener already heard.
+                prefix = "could you pass that to"
+                page.evaluate("""prefix=>{
+                  const evidence={moving:true,coverage:1,fps:25,ageMs:0};
+                  testDraft(prefix,"changed-final",{...evidence,end:.8});
+                  testDraft(prefix,"changed-final",{...evidence,end:1.12});
+                }""", prefix)
+                finish_voice(page, prefix)
+                page.evaluate("""()=>{
+                  const text="Could you pass this to Mum?";
+                  const words=text.split(" ").map((text,i)=>({text,start:i*.12,end:(i+1)*.12,score:.99}));
+                  testFinal("Could you pass that to Dad?",null,{phraseId:"changed-final",reviewCandidate:{text,words}});
+                  testEnd("changed-final");
+                }""")
+                expect(audience).to_have_text("Could you pass this to Mum?")
+                finish_voice(page, "Correction, this to Mum?")
+                assert page.evaluate("sounded.slice(-2).map(s=>s.toLowerCase())") == [prefix, "correction, this to mum?"]
                 verify_word_repair(page)
+                finish_voice(page, "A fresh sentence")
+                edit_latest.click()
+                page.locator("#revision").fill("A fresh start")
+                page.locator("#say-edit").click()
+                finish_voice(page, "start")
+                expect(audience).to_have_text("A fresh start")
+                assert page.evaluate("releaseEvents.filter(e=>e.kind==='manual-release').at(-1).decision") == "speak"
                 browser.close()
         finally:
             server.shutdown()
-    print("PASS: joined phrases, private word repair, re-mouthing and cancellation, explicit release without repeated speech.")
+    print("PASS: Predictive automatic speech and captions, spoken corrections, joined phrases, mute, private typing and word repair.")
 
 
 if __name__ == "__main__":

@@ -9,12 +9,30 @@ import {createRepairCapture} from "./live-repair-capture.js";
 import {createPredictivePlayback} from "./live-predictive-playback.js";
 import {makePredictor, predictNext, previewWords} from "./live-prediction.js";
 import {loadConversationCorpus} from "./conversation-corpus.js";
-import {finalNeedsReview,shortReplyReview,finalCaptionDisposition} from "./live-final-review.js";
+import {finalCaptionDisposition} from "./live-final-review.js";
 
 const el=id=>document.getElementById(id);
 const menuToggle=el("nav-toggle");
 const navigation=el("site-navigation");
 const narrowScreen=window.matchMedia("(max-width: 760px)");
+const displayOptions=el("display-options");
+displayOptions.open=!narrowScreen.matches;
+const cameraPreview=el("cam").closest(".monitor");
+const desktopPreviewAnchor=cameraPreview.nextElementSibling;
+const mobilePreviewAnchor=document.querySelector(".session-console .transport");
+function placeCameraPreview(){
+  const anchor=narrowScreen.matches?mobilePreviewAnchor:desktopPreviewAnchor;
+  if(cameraPreview.nextElementSibling===anchor)return;
+  const parent=anchor.parentElement;
+  if(parent.moveBefore){
+    parent.moveBefore(cameraPreview,anchor);
+  }else{
+    const video=el("cam"),wasPlaying=!video.paused;
+    parent.insertBefore(cameraPreview,anchor);
+    if(wasPlaying)void video.play().catch(()=>{});
+  }
+}
+placeCameraPreview();
 function closeNavigation(returnFocus=false){
   if(menuToggle.getAttribute("aria-expanded")!=="true")return;
   menuToggle.setAttribute("aria-expanded","false");
@@ -33,8 +51,12 @@ document.addEventListener("click",event=>{
   if(!event.target.closest(".mast"))closeNavigation();
 });
 narrowScreen.addEventListener("change",()=>{
+  placeCameraPreview();
   closeNavigation();
   if(narrowScreen.matches&&navigation.contains(document.activeElement))menuToggle.focus();
+  const moveFocus=narrowScreen.matches&&displayOptions.contains(document.activeElement);
+  displayOptions.open=!narrowScreen.matches;
+  if(moveFocus)displayOptions.querySelector("summary").focus();
 });
 const cameraInput=bindLiveCamera();
 const mode=()=>el("speech-mode-predictive").checked ? "predictive" : "continuous";
@@ -60,8 +82,7 @@ function warmConversationCorpus() {
 }
 function refreshPredictor(){
   predictWords=sessionCorpus ? makePredictor(undefined,[],sessionCorpus) : predictNext;
-  if(mode()==="continuous")predictive?.limitMovement(false);
-  else predictive?.pause();
+  predictive?.limitMovement(false);
   showPrediction();
 }
 const prefKey=storageKey("silent-speech.live.learn.v1");
@@ -75,7 +96,7 @@ const records=new Map(),order=[];
 // Keep only its text and review evidence until the phrase closes.
 const openTurns=new Map(),incompleteTurns=new Set();
 const detailHeldTurns=new Set();
-const detailHoldMessage="Small mouth image · move closer or confirm the words";
+const detailHoldMessage="Move closer for a clearer reading.";
 const readingRevisions=new Map();
 function nextRevision(phraseId){
   const revision=(readingRevisions.get(phraseId)||0)+1;
@@ -329,7 +350,7 @@ predictive=createPredictivePlayback({output,predict:words=>predictWords(words),
   }
 });
 document.querySelector(".speech-modes").addEventListener("change",()=>{
-  predictive.pause();
+  predictive.pauseOpen();
   if(draftId!==null){
     draftText=(openTurns.get(draftId)||[]).map(part=>part.text).join(" ");
     showCaption();
@@ -356,10 +377,6 @@ wordRepair=bindWordRepair({
     return true;
   }
 });
-function weakWords(words){
-  const scores=(words||[]).map(w=>w.score).filter(Number.isFinite);
-  return !scores.length||Math.min(...scores)<0.18||scores.reduce((a,b)=>a+b,0)/scores.length<0.45;
-}
 function playRecord(r,replay=false,spokenText=r.text){
   if(r.held||!output.getState().enabled)return false;
   const releaseKind = replay?"replay":r.source==="typed"?"typed":r.confirmed?"confirmed":"final";
@@ -440,34 +457,15 @@ function finishPhrase(ev,blankMatch=null){
   const match=blankMatch||(learnEnabled()&&ev.signature?learner.suggest(ev.signature,visual):null);
   const conflict=Boolean(match&&!match.agreesWithModel);
   const policy=mode();
-  const continuous=policy==="continuous";
-  const uncertain=disposition.requiresConfirmation||finalNeedsReview(policy,ev.finalReview);
-  const detailHold=ev.detailHold||detailHeldTurns.has(ev.phraseId);
   const parts=openTurns.get(ev.phraseId)||[];
-  const wordCount=(ev.words?.length||0)+parts.reduce((sum,part)=>sum+part.words.length,0);
-  const shortReason=detailHold?detailHoldMessage:wordCount>2?"":shortReplyReview(ev,match?.agreesWithModel);
-  const stale=ev.staleFinal??(ev.latencyMs>6000);
   const alternatives=[...new Set((ev.finalReview?.conflicts||[]).map(v=>(v.raw||"(no word)")+" / "+(v.alternative||"(no word)")))].slice(0,8);
-  const weak=weakWords(ev.words)||Boolean(ev.boundaryUncertain)||uncertain||Boolean(shortReason)||stale;
   const segment={id:uid(),phraseId:ev.phraseId,revision:ev.revision,raw,visual,text:conflict?match.text:visual,
     alternatives,alternateTexts:disposition.alternatives,wordChanges:ev.finalReview?.conflicts||[],match,signature:ev.signature,words:disposition.words||[],start:ev.start,end:ev.end,
-    coverage:ev.coverage,cropWidth:ev.minSourceCropWidthPx,inferenceMs:ev.inferenceMs,endedAt:ev.endedAt,held:closing||conflict||weak,confirmed:false,taught:false,
-    blankReading:!!blankMatch,why:blankMatch?"Personal suggestion · no visual words · confirm":stale?"Delayed reading · confirm before sharing":conflict?"Personal suggestion · confirm":ev.reviewCandidate?"Private visual suggestion · confirm":shortReason||(
-      uncertain?(alternatives.length?"Competing words · confirm":"Alternatives unavailable · confirm"):closing?"Awaiting your confirmation":ev.boundaryUncertain?"Window boundary · review":weak?"Weak visual evidence · review":match?"Personal examples agree":"Committed"),audio:""};
-  if(continuous){
-    segment.held=closing;
-    segment.autoReleased=!closing;
-    segment.why=closing?"Session ended":match?"Personal reading":"Live reading";
-  }else if(incompleteTurns.has(ev.phraseId)||(ev.reason&&!["pause","manual","continuous","session end"].includes(ev.reason))){
-    segment.held=true;segment.why="Incomplete reading · confirm";
-  }
+    coverage:ev.coverage,cropWidth:ev.minSourceCropWidthPx,inferenceMs:ev.inferenceMs,endedAt:ev.endedAt,
+    held:closing,autoReleased:!closing,confirmed:false,taught:false,blankReading:!!blankMatch,
+    why:closing?"Session ended":match?"Personal reading":"Live reading",audio:""};
   parts.push(segment);
-  const decision=predictive.final(continuous?{...ev,releaseText:segment.text,awaitingVoice:voiceSetup.awaitingVoice()}:ev,
-    continuous?closing:parts.some(p=>p.held),policy);
-  if(!continuous&&decision.repair&&(!detailHold||decision.sounded)){
-    segment.held=true;segment.why="Earlier audio may differ · correct or confirm";
-    if(decision.sounded)segment.audio="Earlier words played";
-  }
+  predictive.final({...ev,releaseText:segment.text,awaitingVoice:voiceSetup.awaitingVoice()},closing,policy);
   if(ev.continues){
     openTurns.set(ev.phraseId,parts);
     draftId=ev.phraseId;draftText=parts.map(p=>p.text).join(" ");
@@ -480,15 +478,12 @@ function finishPhrase(ev,blankMatch=null){
   const r=wholePhrase(parts);
   records.set(r.id,r);order.push(r.id);
   latest=r;mainText=r.text;if(draftId===null||draftId===ev.phraseId){draftText="";draftId=null;}
-  if(!r.held){
-    if(continuous || !decision.owns || !output.getState().enabled)latestPublic=r.text;
-    if(!closing&&!decision.owns)playRecord(r);
-  }
-  showPrediction("",!continuous&&decision.repair?"Review the words already heard.":"");
+  if(!r.held)latestPublic=r.text;
+  showPrediction();
   traceEvent("reading",{kind:"final",phraseId:ev.phraseId,revision:ev.revision,captureStartMs:r.start*1000,captureEndMs:r.end*1000,availableAtMs:ev.readyAt,
     ...ev.timing,minSourceCropWidthPx:ev.minSourceCropWidthPx,activeMotionSeconds:ev.activeMotionSeconds,threadCount:ev.runtimeInfo?.threads,
     decodeCount:ev.decodeCount,wordCount:r.words.length,policy,decision:r.held?"review":"final"});
-  el("caption-kind").textContent=continuous&&!r.held&&ev.reason==="pause"?"Sentence finished":r.why;
+  el("caption-kind").textContent=!r.held&&ev.reason==="pause"?"Sentence finished":r.why;
   el("delay").textContent=units(ev.latencyMs);showCaption();
   el("model-time").textContent=units(ev.timing?.modelMs??ev.inferenceMs);
   el("queue-time").textContent=units(ev.timing?.queueMs);
@@ -502,7 +497,7 @@ function closeIncompletePhrase(ev){
   if(!parts)return;
   openTurns.delete(ev.phraseId);
   const policy=mode();
-  const r=wholePhrase(parts);r.revision=nextRevision(ev.phraseId);r.held=policy!=="continuous"||closing;
+  const r=wholePhrase(parts);r.revision=nextRevision(ev.phraseId);r.held=closing;
   r.signature=null;r.incomplete=true;
   r.why=r.held?"Incomplete phrase · review captured words":"Captured before the interruption";
   predictive.final({...ev,revision:r.revision,words:[],releaseText:"",continues:false,partialEnd:true,
@@ -823,8 +818,7 @@ async function start(){
         repairCapture.fail(null,"Camera reading interrupted. Try again or type the word.");
       }
       if(["error","hidden","backpressure","stalled","tracking"].includes(phase)) {
-        if(mode()==="continuous")predictive.pauseOpen();
-        else predictive.pause();
+        predictive.pauseOpen();
         showPrediction();
       }
       if(phase==="draining")predictive.limitMovement(false);
@@ -851,16 +845,9 @@ async function start(){
         repairCapture.fail(id,"Move closer to the camera and try the word again.");
         return;
       }
-      detailHeldTurns.add(id);predictive.pause(id);
-      showPrediction("",mode()==="continuous"?"Move closer for a clearer reading.":detailHoldMessage);
+      detailHeldTurns.add(id);predictive.pauseOpen(id);
+      showPrediction("",detailHoldMessage);
       if(detailHeldTurns.size>100)detailHeldTurns.delete(detailHeldTurns.values().next().value);
-      if(mode()==="continuous")return;
-      for(const r of records.values()){
-        if(r.phraseId===id&&!r.confirmed&&r.source!=="typed"&&["Queued","Playing"].includes(r.audio)){
-          const wasPlaying=r.audio==="Playing";
-          output.cancel(r.id);r.held=true;r.audio=wasPlaying?"Audio interrupted":"";r.why=detailHoldMessage;updateCard(r);
-        }
-      }
     },
     onDraft:m=>{
       if(token!==run||closing||repairCapture.owns(m.phraseId))return;
@@ -877,15 +864,15 @@ async function start(){
       draftId=m.phraseId;draftText=[...parts.map(p=>p.text),...visible.map(word=>word.text)].join(" ");
       showCaption();markFirstCaption({...m,text:draftText});
       const detailHold=m.detailHold||detailHeldTurns.has(m.phraseId);
-      if(detailHold){predictive.pause(m.phraseId);showPrediction("",policy==="continuous"?"Move closer for a clearer reading.":detailHoldMessage);}
+      if(detailHold){predictive.pauseOpen(m.phraseId);showPrediction("",detailHoldMessage);}
       const decision=detailHold||incompleteTurns.has(m.phraseId)||parts.some(p=>p.held)?null:predictive.draft(m,policy);
       if(decision) {
         const suggestions=policy==="predictive"?decision.suggestion.ranked.filter(x=>x.word!=="<end>").slice(0,3).map(x=>x.word):[];
         showPrediction(suggestions.length ? "Possible next "+(suggestions.length===1?"word":"words")+" · "+suggestions.join(", ") : "",
-          decision.repair?"Earlier audio differs. Check the final words.":"");
+          decision.repair?"Waiting for the finished phrase.":"");
       }
       traceEvent("reading",{kind:"draft",phraseId:m.phraseId,revision:m.revision,wordCount:m.words.length,captureStartMs:m.start*1000,captureEndMs:m.end*1000,
-        availableAtMs:performance.now(),policy,decision:detailHold?"small image · review":decision?.reason||"waiting",releaseKind:decision?.words.length>decision?.observed?"forecast":"observed"});
+        availableAtMs:performance.now(),policy,decision:detailHold?"small image":decision?.reason||"waiting",releaseKind:decision?.words.length>decision?.observed?"forecast":"observed"});
     },
     onFinal:e=>{
       if(token!==run)return;
@@ -919,9 +906,8 @@ async function start(){
     },
     onDrop:e=>{if(token!==run)return;
       if(repairCapture.owns(e.phraseId)){repairCapture.fail(e.phraseId,"The word could not be read. Try again or type it.");return;}
-      if(e.phraseId){incompleteTurns.add(e.phraseId);predictive.pause(e.phraseId);}
-      else if(mode()==="continuous")predictive.pauseOpen();
-      else predictive.pause();
+      if(e.phraseId)incompleteTurns.add(e.phraseId);
+      predictive.pauseOpen(e.phraseId);
       showPrediction();
       traceEvent("reading",{kind:"drop",phraseId:e.phraseId,policy:mode(),captureStartMs:e.start*1000,captureEndMs:e.end*1000,availableAtMs:performance.now(),decision:e.kind});if(e.phraseId===draftId||e.phraseId==null){draftText="";draftId=null;showCaption();}notes=e.reason||"Could not read this movement.";errorAt=performance.now();notice(notes,true);
       el("capture-gap").hidden=false;el("capture-gap").textContent="Last capture issue · "+notes;}

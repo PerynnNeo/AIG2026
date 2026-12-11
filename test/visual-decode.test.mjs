@@ -59,7 +59,7 @@ test("content, names, negation, quantities, pronouns, length changes and ties st
   assert.equal(selectVisualReading(raw,[raw,h("TAKE THE",-1.1)],null).selection.needsReview,true);
   assert.equal(selectVisualReading(raw,[h("TAKE THE",-1.1)],null).selection.needsReview,true);
 });
-test("a private suggestion independently blocks release even if its review flag is lost in transport",()=>{
+test("the historical review policy flags a suggested alternative even if its review flag is lost in transport",()=>{
   const raw=h("CALL ANN",-1), reviewCandidate=h("CALL DAN",-.3);
   assert.equal(finalCaptionDisposition({...raw,reviewCandidate}).releaseText,null);
   const confirmed=finalCaptionDisposition(raw);

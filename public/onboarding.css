@@ -208,6 +208,13 @@ body[data-view="intro"] .brand img {width:24px;height:auto}
 body[data-view="intro"] #signed-user {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 body[data-view="intro"] #sign-out {border:0;padding-inline:6px;background:transparent;color:var(--muted);font-size:.82rem}
 .setup-page h1[tabindex="-1"]:focus {outline:none}
+@media (max-width: 720px) {
+  .setup-page .mast .brand { display: inline-flex; align-items: center; min-height: 44px; }
+  .setup-page .setup-facts { min-width: 0; }
+  .setup-facts div { flex-wrap: wrap; gap: 4px 12px; }
+  .setup-facts dd { max-width: 100%; margin-inline-start: auto; }
+  .auth-fields { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+}
 .setup-page {
   --camera-diameter: clamp(180px, 52vw, 220px);
 }

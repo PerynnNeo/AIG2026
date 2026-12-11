@@ -32,3 +32,16 @@
 #roadmap-next {text-align:center}
 #roadmap-voice-link {border-radius:999px;background:#142e55}
 #roadmap-skip {display:inline-flex;align-items:center;min-height:44px;margin-top:3px;color:#344d70}
+
+@media (max-width: 600px) {
+  html:has(#setup-roadmap[open]) { overflow: hidden; }
+  #setup-roadmap {
+    width: min(390px, calc(100% - 24px));
+    max-height: calc(100dvh - 24px);
+    padding: clamp(18px, 5vw, 24px);
+    overscroll-behavior: contain;
+  }
+  #setup-roadmap h2 { padding-inline-end: 42px; }
+  .roadmap-stages li { padding-inline-start: 30px; }
+  .roadmap-stages span { text-wrap: wrap; }
+}

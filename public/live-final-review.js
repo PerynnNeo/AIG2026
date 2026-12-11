@@ -54,7 +54,7 @@ export function ownedReview(review, start, end) {
     conflicts:(review?.conflicts||[]).filter(r=>r.at>=start&&r.at<end)};
 }
 export function finalNeedsReview(mode,review) {
-  return mode!=="final" && (review?.checked!==true || !!review.conflicts.length);
+  return !["continuous","predictive","final"].includes(mode) && (review?.checked!==true || !!review.conflicts.length);
 }
 
 export function finalCaptionDisposition(reading) {

@@ -25,6 +25,7 @@ function mockProvider() {
     const u = new URL(url);
     const route = u.pathname;
     calls.push({ method: init.method || 'GET', route });
+    if (provider.failure) return provider.failure.clone();
     if (route === '/v1/voices/add') {
       assert.equal(init.body.get('name'), 'Test voice');
       assert.equal(init.body.get('files').name, 'sample.wav');
@@ -261,6 +262,39 @@ test('mutations check same-origin, request session, consent, content and budget 
   const quota = await browser.speak('Hello');
   assert.equal(quota.status, 402);
   assert.equal((await quota.json()).code, 'provider_quota');
+});
+
+test('provider refusals identify the failed voice operation and omit private provider text', async t => {
+  const f = await fixture(t, {defaultVoice:'configured_voice'});
+  const person = f.browser();
+  await person.enroll();
+  const privateText = 'private-provider-text-and-filename.wav';
+  async function check(call, status, detail, expectedCode, expectedMessage) {
+    f.provider.failure = ok({detail:{message:privateText, ...detail}},status);
+    const response = await call();
+    assert.ok(!response.ok);
+    const body = await response.json();
+    assert.equal(body.code,expectedCode);
+    assert.match(body.error,expectedMessage);
+    assert.doesNotMatch(JSON.stringify(body), /private-provider|test-key|sample bytes/);
+  }
+  const clone = () => person.clone(), speak = () => person.speak('Hello');
+  await check(clone,401,{code:'invalid_api_key'},'provider_key',/ELEVENLABS_API_KEY/);
+  await check(clone,401,{code:'unauthorized',status:'missing_permissions',
+    message:'The API key is missing the permission voices_write. '+privateText},'provider_permission',/create a voice clone.*Voices \(Write\)/);
+  await check(clone,403,{code:'forbidden',status:'feature_not_available'},'provider_plan',/plan.*Instant Voice Cloning/);
+  await check(speak,403,{code:'insufficient_permissions'},'provider_permission',/generate speech.*Text to Speech/);
+  await check(speak,401,{status:'quota_exceeded'},'provider_quota',/credit balance/);
+  await check(speak,402,{code:'insufficient_credits'},'provider_quota',/credit limit/);
+  await check(speak,403,{code:'subscription_required'},'provider_plan',/plan.*speech generation/);
+  await check(speak,402,{code:'payment_issue'},'provider_billing',/billing/);
+  await check(speak,403,{code:privateText},'provider_access',/refused to generate speech.*workspace access/);
+  f.provider.failure = null;
+  f.provider.pending = true;
+  assert.equal((await person.clone()).status,201);
+  await check(() => person.request('/api/voice/status'),401,{code:'unauthorized',status:'missing_permissions',
+    message:'The API key is missing the permission voices_read. '+privateText},'provider_permission',/verification status.*Voices \(Read\)/);
+  await check(() => person.forget(),403,{status:'missing_permissions'},'provider_permission',/delete the voice clone.*Voices \(Write\)/);
 });
 
 test('simultaneous clone requests create one provider resource', async t => {

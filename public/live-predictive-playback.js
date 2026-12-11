@@ -2,6 +2,7 @@ import {normal, proposal} from "./live-prediction.js";
 
 const key = word => normal(word).replace(/^[“"([{]+|[.,!?;:…“”")\]}]+$/gu,"");
 const sameWord = (left,right) => key(left) === key(right);
+const automaticMode = mode => mode === "continuous" || mode === "predictive";
 const phraseWords = text => /[\p{L}\p{N}]/u.test(text) ? text.trim().split(/\s+/u) : [];
 const STARTUP_WAIT_MS = 4000, STARTUP_QUEUE_LIMIT = 4;
 // Keep at most one additional queue of finals while the provider's eight
@@ -43,7 +44,12 @@ export function createPredictivePlayback({output, predict, clock = () => perform
   const deferredFinals = new Map();
   let retryScheduled=false;
   let draining=false;
+  let candidatePhraseId;
   let sequence = 0;
+  function clearCandidate(){
+    candidatePhraseId=undefined;
+    output.clearCandidate?.();
+  }
   function get(id) {
     if (!turns.has(id)) turns.set(id, {id, base: [], legacyCount: 0, jobs: [], readings: [], repair: false, lastEnd: -1});
     return turns.get(id);
@@ -57,7 +63,7 @@ export function createPredictivePlayback({output, predict, clock = () => perform
   function pending(turn) {return turn.jobs.filter(j => j.state === "queued");}
   function cancelTurn(turn) {
     for (const job of pending(turn)) discard(turn, job);
-    output.clearCandidate?.();
+    clearCandidate();
   }
   function repair(turn) {
     cancelTurn(turn);
@@ -106,7 +112,7 @@ export function createPredictivePlayback({output, predict, clock = () => perform
         }
         if(!state.enabled || state.atCapacity)break;
         deferredFinals.delete(id);
-        reconcileContinuous(entry.turn,entry.seen,entry.seen,true,entry.endedAt,{
+        reconcileAutomatic(entry.turn,entry.seen,entry.seen,true,entry.endedAt,{
           expires:entry.startup?entry.expires:undefined,partial:entry.partial});
       }
     }finally{draining=false;}
@@ -129,7 +135,7 @@ export function createPredictivePlayback({output, predict, clock = () => perform
     }
     return cursor;
   }
-  function reconcileContinuous(turn, seen, eligible, final, endedAt,{expires,partial,observed=eligible.length,forecastUntil}={}) {
+  function reconcileAutomatic(turn, seen, eligible, final, endedAt,{expires,partial,observed=eligible.length,forecastUntil}={}) {
     // A new camera callback may run before the microtask from voice startup.
     // Dispatch earlier finished turns first, including when that fills the queue.
     if(output.getState().enabled)drainDeferred();
@@ -137,7 +143,11 @@ export function createPredictivePlayback({output, predict, clock = () => perform
     let common=0;
     while(common<Math.min(seen.length,spoken.length) && sameWord(seen[common],spoken[common]))common++;
     // A lost tail establishes nothing about extra words that already played.
-    const changed=common<Math.min(seen.length,spoken.length) || (final && !partial && spoken.length>seen.length);
+    // If playback stopped mid-utterance, only its preceding words are known
+    // to have played through. One sealed correction recovers that suffix.
+    const interrupted=final && turn.interruptedAt!=null && turn.interruptedAt<seen.length;
+    if(interrupted)common=Math.min(common,turn.interruptedAt);
+    const changed=interrupted || common<Math.min(seen.length,spoken.length) || (final && !partial && spoken.length>seen.length);
     let cursor=spoken.length;
     if(changed){
       cancelTurn(turn);
@@ -214,7 +224,7 @@ export function createPredictivePlayback({output, predict, clock = () => perform
   }
   function draft(ev, mode) {
     const turn = get(ev.phraseId);
-    if (turn.ended || turn.repair || ev.end <= turn.lastEnd) return null;
+    if (turn.ended || turn.repair || turn.waitForFinal || ev.end <= turn.lastEnd) return null;
     turn.revision=ev.revision??(turn.revision||0)+1;
     turn.lastEnd = ev.end;
     if(mode==="manual"){turn.readings=[];return null;}
@@ -231,35 +241,38 @@ export function createPredictivePlayback({output, predict, clock = () => perform
     turn.readings.push({windowStart:ev.windowStart,end:ev.end,
       words:mode==="continuous"&&!freshMovement(ev)?[]:ev.words});
     const eligible = turn.base.concat(next.words), seen = turn.base.concat(ev.words.map(w=>normal(w.text)));
-    if(mode==="continuous"){
-      if(!ev.evidenceOnly)reconcileContinuous(turn,seen,eligible,false,ev.captureWall,{
+    if(automaticMode(mode)){
+      if(!ev.evidenceOnly)reconcileAutomatic(turn,seen,eligible,false,ev.captureWall,{
         observed:turn.base.length+next.observed,forecastUntil:clock()+1000});
+      if (mode === "predictive" && !ev.evidenceOnly && next.suggestion.release && ev.motionFresh) {
+        candidatePhraseId=turn.id;
+        output.prepareCandidate?.(next.suggestion.release); // Local synthesis only.
+      }else clearCandidate();
     }else if (mode !== "final") {
       reconcile(turn,seen,eligible,turn.base.length+next.observed,false,ev.captureWall,clock()+1000);
-      // The synthesis adapter decides whether this provider can prepare audio privately.
-      if (mode === "predictive" && next.suggestion.release && ev.motionFresh && !turn.repair)
-        output.prepareCandidate?.(next.suggestion.release);
-      else output.clearCandidate?.();
+      clearCandidate();
     }
     return {...next, repair:turn.repair};
   }
   function final(ev, held, mode) {
     const turn = get(ev.phraseId);
-    if(mode==="continuous" && turn.ended)
+    const automatic = automaticMode(mode);
+    if(automatic && turn.ended)
       return {owns:true,repair:turn.repair,sounded:!!turn.spoken?.length};
     turn.revision=ev.revision??(turn.revision||0)+1;
-    const segment = mode==="continuous" && typeof ev.releaseText==="string"
+    const segment = automatic && typeof ev.releaseText==="string"
       ? phraseWords(ev.releaseText) : ev.words.map(w=>normal(w.text));
     const complete = turn.base.concat(segment);
     const tail = !ev.continues;
     const owns = mode !== "final" || turn.jobs.some(j => j.state === "started" || j.state === "queued") || turn.repair;
-    if(mode==="continuous"){
+    turn.waitForFinal=false;
+    if(automatic){
       if(held || !complete.length)cancelTurn(turn);
       else{
         turn.repair=false;
         if(tail && ev.awaitingVoice===true && !output.getState().enabled){
           deferFinal(turn,complete,ev.endedAt,true,ev.partialEnd);
-        }else reconcileContinuous(turn,complete,complete,tail,ev.endedAt,{partial:ev.partialEnd});
+        }else reconcileAutomatic(turn,complete,complete,tail,ev.endedAt,{partial:ev.partialEnd});
       }
     }else if (mode==="manual") cancelTurn(turn);
     else if (owns) {
@@ -269,7 +282,7 @@ export function createPredictivePlayback({output, predict, clock = () => perform
     turn.base = complete;
     turn.readings = [];
     turn.ended = tail;
-    output.clearCandidate?.();
+    clearCandidate();
     if (turns.size > 100) {
       for (const [id, old] of turns) {
         if (turns.size <= 100) break;
@@ -285,6 +298,7 @@ export function createPredictivePlayback({output, predict, clock = () => perform
     if (!entry || entry.job.state !== "queued") return false;
     const {turn,job} = entry;
     job.state = "started";
+    if(job.kind==="correction")delete turn.interruptedAt;
     turn.spoken=job.caption||turn.base.slice(0,turn.legacyCount).concat(turn.jobs.filter(j=>j.state==="started").flatMap(j=>j.words));
     onStart({phraseId:turn.id, jobId:job.id,revision:job.meta.revision,kind:job.kind, wordCount:job.words.length,
       text:turn.spoken.join(" ")});
@@ -299,7 +313,13 @@ export function createPredictivePlayback({output, predict, clock = () => perform
       discard(entry.turn,entry.job);
       return;
     }
-    repair(entry.turn);
+    if(entry.job.caption){
+      if(entry.job.state==="started")entry.turn.interruptedAt=entry.job.at;
+      // Rendering a later forecast can fail while an earlier utterance is
+      // still playing. Let it finish and reconsider the rest at phrase end.
+      cancelTurn(entry.turn);
+      entry.turn.waitForFinal=true;
+    }else repair(entry.turn);
   }
   function limitMovement(moving) {
     for (const turn of turns.values()) for (const job of pending(turn)) {
@@ -334,16 +354,16 @@ export function createPredictivePlayback({output, predict, clock = () => perform
       for (const turn of turns.values()) {cancelTurn(turn);turn.readings=[];}
     } else if (turns.has(id)) {deferredFinals.delete(id);repair(turns.get(id));}
   }
-  function pauseOpen() {
+  function pauseOpen(id) {
     for(const turn of turns.values()){
-      if(turn.ended)continue;
+      if(turn.ended || (id!=null && turn.id!==id))continue;
       for(const job of pending(turn)){
         // An earlier segment of a long, open phrase can already be final.
         if(job.at+job.words.length>turn.base.length)discard(turn,job);
       }
       turn.readings=[];
     }
-    output.clearCandidate?.();
+    if(id==null || id===candidatePhraseId)clearCandidate();
   }
   function endPhrase(id) {
     const turn=turns.get(id);
